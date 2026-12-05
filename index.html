@@ -59,7 +59,7 @@ body.ctl{touch-action:none}
 
 <div id="menu" class="ov">
  <h1>🎯 Bronco Shooter</h1>
- <p>Targets rush at you from every direction. Shoot them before they reach you &mdash; <b>5 hits and it&rsquo;s game over</b>. Aim with your phone&rsquo;s motion sensor, tap to fire. Watch the radar!</p>
+ <p>Targets rush at you from the front (you can turn 120&deg;). Shoot them before they reach you &mdash; <b>5 hits and it&rsquo;s game over</b>. Aim with your phone&rsquo;s motion sensor, tap to fire. Watch the radar for the ones at the edges!</p>
  <div class="row"><button id="go">▶ Start game</button></div>
  <div class="row"><button id="ctb" class="sec">📱 Phone controller</button><button id="lmo" class="sec">📲 Use this device&rsquo;s motion</button></div>
  <div id="ctp">Needs internet. Type a room name and tap Open, then open the link below on your phone (or open this page there and add <b>?room=name</b>). With a phone connected you can also start and restart by pressing FIRE.<br><br>
@@ -76,6 +76,7 @@ body.ctl{touch-action:none}
 'use strict';
 const Q=new URLSearchParams(location.search),ROOM=Q.get('room'),PFX='bronco-shoot-';
 const PEER_URL='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',THREE_URL='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+const YAW=60;   // aim range: +-60 degrees = 120 degrees in front of you
 const D2R=Math.PI/180,wrap=a=>((a+540)%360)-180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cleanRoom=s=>String(s||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
 const loadJS=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error(u));document.head.appendChild(s)});
@@ -228,7 +229,7 @@ async function hostMain(){
 
  function spawn(){const t=G.t,w=Math.random();let type='drone';
   if(t>=40)type=w<.5?'drone':w<.8?'runner':'tank';else if(t>=15)type=w<.7?'drone':'runner';
-  const T=TYPES[type];let az=Math.random()*6.283;if(t<8)az=C.h*D2R+(Math.random()*2-1)*1.2;   // first targets come from the front
+  const T=TYPES[type];const az=(Math.random()*2-1)*(YAW+12)*D2R;   // targets only come from the front arc (a little wider than your aim range)
   const r=78,y=T.y[0]+Math.random()*(T.y[1]-T.y[0]),m=mkTarget(type);m.position.set(Math.sin(az)*r,y,-Math.cos(az)*r);S.add(m);
   targets.push({m,type,T,hp:T.hp,ph:Math.random()*6.283,t:0,flash:0})}
  function killTarget(t,dmg){S.remove(t.m);targets.splice(targets.indexOf(t),1);burst(t.m.position,t.T.col,dmg?10:36);
@@ -249,12 +250,12 @@ async function hostMain(){
 
  // ---- input: mouse ----
  cv.addEventListener('pointerdown',e=>{audio();if(G.state==='paused'){resume();return}if(G.state==='play')fire()});
- addEventListener('mousemove',e=>{if(G.state!=='play'||motionLive())return;if(document.pointerLockElement===cv||e.buttons){A.h=wrap(A.h+e.movementX*.1);A.p=clamp(A.p-e.movementY*.1,-80,80);C.h=A.h;C.p=A.p}});
+ addEventListener('mousemove',e=>{if(G.state!=='play'||motionLive())return;if(document.pointerLockElement===cv||e.buttons){A.h=clamp(A.h+e.movementX*.1,-YAW,YAW);A.p=clamp(A.p-e.movementY*.1,-80,80);C.h=A.h;C.p=A.p}});
  document.addEventListener('pointerlockchange',()=>{const on=document.pointerLockElement===cv;if(!on&&G.lock&&G.state==='play'&&G.mouse)pause();G.lock=on});
  addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();fire()}else if(e.code==='KeyP'||e.code==='Escape'){G.state==='play'?pause():resume()}else if(e.code==='KeyR'&&rawL)calL=rawL.h});
 
  // ---- input: this device's own motion (phone playing on its own screen) ----
- function onLocal(e){if(e.alpha==null||e.beta==null)return;rawL=aimRaw(e.alpha,e.beta,e.gamma||0,'up');localAt=performance.now();if(needCalL){calL=rawL.h;needCalL=false}A.h=wrap(rawL.h-calL);A.p=rawL.p}
+ function onLocal(e){if(e.alpha==null||e.beta==null)return;rawL=aimRaw(e.alpha,e.beta,e.gamma||0,'up');localAt=performance.now();if(needCalL){calL=rawL.h;needCalL=false}A.h=clamp(wrap(rawL.h-calL),-YAW,YAW);A.p=rawL.p}
  async function enableLocal(){audio();try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){$('lms').textContent='Motion access was refused.';return}}
   if(!local){addEventListener('deviceorientation',onLocal)}local=true;needCalL=true;$('lmo').textContent='✓ Motion on';$('lms').textContent='Hold the phone upright and point its back at the action. Tap the screen to fire. “Recentre” resets the forward direction.';
   setTimeout(()=>{if(!localAt)$('lms').textContent='No motion data. This device needs motion sensors and the page needs https://.'},2000)}catch(e){$('lms').textContent='Could not read motion (needs https://).'}}
@@ -264,7 +265,7 @@ async function hostMain(){
 
  // ---- input: phone controller over PeerJS (same room technique as Bronco Drive) ----
  const ctlStat=t=>$('ctt').textContent=t;
- function onPhone(m){if(m.t==='a'){A.h=+m.h||0;A.p=clamp(+m.p||0,-80,80);phoneAt=performance.now()}else if(m.t==='f'){phoneAt=performance.now();fire()}}
+ function onPhone(m){if(m.t==='a'){A.h=clamp(+m.h||0,-YAW,YAW);A.p=clamp(+m.p||0,-80,80);phoneAt=performance.now()}else if(m.t==='f'){phoneAt=performance.now();fire()}}
  function ctlClose(){try{conn&&conn.close();peer&&peer.destroy()}catch(e){}peer=conn=null}
  function ctlOpen(){audio();if(typeof Peer==='undefined'){ctlStat('This needs internet and the PeerJS library, which is not available here.');return}
   const n=cleanRoom($('ctn').value);if(!n){ctlStat('Type a room name first.');return}store('bs-room',n);
@@ -284,7 +285,7 @@ async function begin(){audio();
   G.mouse=!phoneOn()&&!local;if(G.mouse&&cv.requestPointerLock){try{cv.requestPointerLock()}catch(e){}}startGame()}
  $('go').onclick=begin;$('again').onclick=begin;
  // fallback on touch screens without motion data: drag a finger to look around
- let tp=null;cv.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'||G.state!=='play'||motionLive())return;if(tp){A.h=wrap(A.h+(e.clientX-tp.x)*.25);A.p=clamp(A.p-(e.clientY-tp.y)*.25,-80,80);C.h=A.h;C.p=A.p}tp={x:e.clientX,y:e.clientY}});
+ let tp=null;cv.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'||G.state!=='play'||motionLive())return;if(tp){A.h=clamp(A.h+(e.clientX-tp.x)*.25,-YAW,YAW);A.p=clamp(A.p-(e.clientY-tp.y)*.25,-80,80);C.h=A.h;C.p=A.p}tp={x:e.clientX,y:e.clientY}});
  ['pointerup','pointercancel'].forEach(k=>cv.addEventListener(k,()=>tp=null));
  $('rs').onclick=()=>{audio();resume()};
 
@@ -293,6 +294,7 @@ async function begin(){audio();
  function radar(){rc.clearRect(0,0,RS,RS);const c=RS/2,rr=c-6;rc.fillStyle='rgba(8,14,28,.6)';rc.beginPath();rc.arc(c,c,rr,0,6.283);rc.fill();
   rc.strokeStyle='rgba(120,160,220,.35)';rc.lineWidth=1;[.33,.66,1].forEach(k=>{rc.beginPath();rc.arc(c,c,rr*k,0,6.283);rc.stroke()});
   const hf=Math.atan(Math.tan(36*D2R)*cam.aspect);rc.fillStyle='rgba(120,200,255,.16)';rc.beginPath();rc.moveTo(c,c);rc.arc(c,c,rr,-Math.PI/2-hf,-Math.PI/2+hf);rc.closePath();rc.fill();
+  rc.strokeStyle='rgba(255,210,80,.45)';rc.lineWidth=1;[-YAW,YAW].forEach(a=>{const q=(a-C.h)*D2R;rc.beginPath();rc.moveTo(c,c);rc.lineTo(c+Math.sin(q)*rr,c-Math.cos(q)*rr);rc.stroke()});   // edges of your aim range
   for(const t of targets){const x=t.m.position.x,z=t.m.position.z,d=Math.hypot(x,z),az=Math.atan2(x,-z)-C.h*D2R,k=Math.min(1,d/80)*rr,px=c+Math.sin(az)*k,py=c-Math.cos(az)*k;
    rc.fillStyle=hex(t.T.col);rc.beginPath();rc.arc(px,py,t.type==='tank'?5:3.5,0,6.283);rc.fill();
    if(d<22){rc.strokeStyle='#fff';rc.lineWidth=1.5;rc.beginPath();rc.arc(px,py,7,0,6.283);rc.stroke()}}
@@ -301,7 +303,7 @@ async function begin(){audio();
  // ---- main loop ----
  let last=performance.now();
  function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(G.state==='menu'||G.state==='over'){C.h=wrap(C.h+dt*5);A.h=C.h}
+  if(G.state==='menu'||G.state==='over'){C.h=Math.sin(now/2500)*25;A.h=C.h}
   else if(motionLive()){const k=1-Math.exp(-dt*30);C.h=wrap(C.h+wrap(A.h-C.h)*k);C.p+=(A.p-C.p)*k}
   if(G.state==='play'){
    G.t+=dt;G.spawnT-=dt;
