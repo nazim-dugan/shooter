@@ -25,10 +25,12 @@ input{font:inherit;padding:11px 12px;border-radius:10px;border:1px solid #3a4666
 #hp .x{color:#ffffff44}
 #sc{font-size:22px}#tm{font-size:15px;color:#aebbd8;font-weight:500}
 #rad{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));width:140px;height:140px}
-#rc{position:absolute;right:12px;top:calc(160px + env(safe-area-inset-top,0px));pointer-events:auto;display:none;padding:8px 12px;font-size:14px}
+#sn{position:absolute;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:150px;pointer-events:auto;display:none;flex-wrap:wrap;gap:2px 8px;align-items:center;font-size:13px;font-weight:600;color:#aebbd8;background:rgba(8,14,28,.55);border-radius:12px;padding:8px 10px}
+#sn input{flex:1;width:60px;padding:0;border:0;background:none;accent-color:#4cc3ff;height:28px;touch-action:pan-x}#sn b{color:#fff;min-width:40px;text-align:right}
+#rc{position:absolute;left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));pointer-events:auto;display:none;padding:8px 12px;font-size:14px}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at center,transparent 35%,rgba(255,30,40,.75));opacity:0;transition:opacity .45s}
 #flash.on{opacity:1;transition:none}
-#hint{position:absolute;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom,0px));text-align:center;color:#aebbd8;font-size:14px;text-shadow:0 1px 4px #000}
+#hint{position:absolute;left:0;right:0;bottom:calc(78px + env(safe-area-inset-bottom,0px));text-align:center;color:#aebbd8;font-size:14px;text-shadow:0 1px 4px #000}
 #ctp{display:none;margin-top:6px;text-align:left;max-width:440px;color:#9aa4b2;font-size:13px}
 #ctu{word-break:break-all;color:#4cc3ff;margin:6px 0 0}
 .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
@@ -54,6 +56,7 @@ body.ctl{touch-action:none}
  <div id="stats"><div id="hp"></div><div id="sc"></div><div id="tm"></div></div>
  <canvas id="rad" width="160" height="160"></canvas>
  <button id="rc" class="sec">⟲ Recentre</button>
+ <div id="sn"><span>Sensitivity</span><input type="range" id="ssl" min="0.4" max="3" step="0.05"><b id="ssv"></b></div>
   <div id="hint"></div>
 </div>
 <div id="flash"></div>
@@ -131,8 +134,11 @@ async function ctlMain(){
   try{peer&&peer.destroy()}catch(e){}
   say('Looking for the room...');peer=new Peer();
   peer.on('error',e=>say(e.type==='peer-unavailable'?'Room not found. Open the room on the game page first.':'Connection problem: '+e.type));
-  peer.on('open',()=>{conn=peer.connect(PFX+n+'-ctl');
-   conn.on('open',()=>{$('cj').style.display='none';$('cg').style.display='flex';say('Connected. Press the button to start.');needCal=true;
+  peer.on('open',()=>{conn=peer.connect(PFX+n+'-ctl');let ok=false;
+   const tmo=setTimeout(()=>{if(!ok)say('Still not connected after 15 s. Check that the room name matches, that the game page is still open, and that this phone has internet. Different networks (Wi-Fi vs mobile data) can block the link.')},15000);
+   conn.on('error',e=>say('Connection error: '+((e&&e.type)||e)));
+   const pc=conn.peerConnection;if(pc)pc.addEventListener('iceconnectionstatechange',()=>{if(pc.iceConnectionState==='failed')say('The network blocked the direct link to the game screen. Try the same Wi-Fi as the game screen.')});
+   conn.on('open',()=>{ok=true;clearTimeout(tmo);$('cj').style.display='none';$('cg').style.display='flex';say('Connected. Press the button to start.');needCal=true;
     clearInterval(timer);timer=setInterval(()=>{if(raw){const g=(mode==='flat'?GAINF:GAIN)*sens;send({t:'a',h:+(g*wrap(raw.h-cal)).toFixed(1),p:+(AIMMID+g*(raw.p-pN)).toFixed(1)})}},33);
     try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>wl=l).catch(()=>{})}catch(e){}});
    conn.on('data',onData);
@@ -221,7 +227,7 @@ async function hostMain(){
  // ---- players: the local player (mouse / this device's motion) plus one per connected phone, each with its own colour ----
  const PAL=[0x4cc3ff,0x60e08a,0xff9a3c,0xff6ad5,0x7b8cff,0xc8ff5a];   // phone colours (the FIRE button on that phone gets the same colour)
  const G={state:'menu',hp:5,score:0,t:0,spawnT:1,overAt:0};   // the 5 hearts and the target pool are shared by everybody
- let players=[],targets=[],shake=0,localAt=0,local=false,rawL=null,calL=0,pNL=NEUT.up,needCalL=false,peer=null,localP=null;
+ let players=[],targets=[],shake=0,localAt=0,local=false,rawL=null,calL=0,pNL=NEUT.up,needCalL=false,sensL=clamp(+store('bs-sens')||1,.4,3),peer=null,localP=null;
  const now0=()=>performance.now();
  function newPlayer(kind,col,slot,conn){const p={kind,col,slot,conn,name:kind==='local'?'You':'P'+(slot+1),A:{h:0,p:0},C:{h:0,p:0},phoneAt:0,lastShot:0,recoil:0,trT:0,score:0,kills:0,shots:0,hits:0};
   p.gun=mkGun(col);p.tr=mkTracer(col);const x=document.createElement('div');x.className='cross';x.style.setProperty('--c',hex(col));$('hud').appendChild(x);p.cross=x;players.push(p);hudScore();return p}
@@ -245,7 +251,7 @@ async function hostMain(){
   Object.assign(G,{state:'play',hp:5,score:0,t:0,spawnT:1});
   players.forEach(p=>Object.assign(p,{score:0,kills:0,shots:0,hits:0,lastShot:now0()}));
   if(local)needCalL=true;   // start facing forward
-  show('menu',0);show('over',0);show('pause',0);$('hud').style.display='block';$('rc').style.display=localP&&local?'block':'none';
+  show('menu',0);show('over',0);show('pause',0);$('hud').style.display='block';$('rc').style.display=localP&&local?'block':'none';$('sn').style.display=localP&&local?'flex':'none';
   $('hint').textContent=hasPhone?'Aim with your phone — tap FIRE':local?'Aim with the phone — tap to fire':'Mouse: move to aim, click to fire';hudHP();hudScore();sendState()}
  function pause(){if(G.state!=='play')return;G.state='paused';show('pause',1);sendState()}
  function resume(){if(G.state!=='paused')return;G.state='play';show('pause',0);sendState()}
@@ -286,7 +292,7 @@ async function hostMain(){
 
  // ---- input: this device's own motion (phone playing on its own screen) ----
  function onLocal(e){if(e.alpha==null||e.beta==null)return;rawL=aimRaw(e.alpha,e.beta,e.gamma||0,'up');localAt=now0();if(needCalL){calL=rawL.h;needCalL=false}
-  if(localP){localP.A.h=clamp(GAIN*wrap(rawL.h-calL),-VIEW.yaw,VIEW.yaw);localP.A.p=clamp(AIMMID+GAIN*(rawL.p-pNL),VIEW.pMin,VIEW.pMax)}}
+  if(localP){localP.A.h=clamp(GAIN*sensL*wrap(rawL.h-calL),-VIEW.yaw,VIEW.yaw);localP.A.p=clamp(AIMMID+GAIN*sensL*(rawL.p-pNL),VIEW.pMin,VIEW.pMax)}}
  async function enableLocal(){audio();try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){$('lms').textContent='Motion access was refused.';return}}
   if(!local){addEventListener('deviceorientation',onLocal)}local=true;needCalL=true;$('lmo').textContent='✓ Motion on';$('lms').textContent='Hold the phone the way you read it: it then aims at the middle of the sky. Small wrist movements are enough; tap the screen to fire. “Recentre” makes the way you hold it now the middle.';
   setTimeout(()=>{if(!localAt)$('lms').textContent='No motion data. This device needs motion sensors and the page needs https://.'},2000)}catch(e){$('lms').textContent='Could not read motion (needs https://).'}}
@@ -294,6 +300,10 @@ async function hostMain(){
  function recenterLocal(){if(rawL){calL=rawL.h;pNL=rawL.p}}
  $('rc').onclick=e=>{e.stopPropagation();recenterLocal()};
  $('rc').addEventListener('pointerdown',e=>e.stopPropagation());
+ // sensitivity slider while playing on this device's own motion
+ $('ssl').value=sensL;$('ssv').textContent=sensL.toFixed(2)+'×';
+ $('ssl').oninput=()=>{sensL=clamp(+$('ssl').value||1,.4,3);$('ssv').textContent=sensL.toFixed(2)+'×';store('bs-sens',sensL)};
+ $('sn').addEventListener('pointerdown',e=>e.stopPropagation());
 
  // ---- input: phone controllers over PeerJS (same room technique as Bronco Drive); several phones can join, each gets a colour ----
  const ctlStat=t=>$('ctt').textContent=t;
@@ -306,8 +316,9 @@ async function hostMain(){
   peer.on('error',e=>ctlStat(e.type==='unavailable-id'?'That room name is already in use. Pick another one.':'Connection problem: '+e.type));
   peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
   peer.on('open',()=>{ctlStat('Room “'+n+'” is open. '+phoneTxt());$('ctu').textContent=location.href.split(/[?#]/)[0]+'?room='+n});
-  peer.on('connection',c=>{let p=null;
-   c.on('open',()=>{const used=phones().map(q=>q.slot);let slot=0;while(used.includes(slot))slot++;
+  peer.on('connection',c=>{let p=null;ctlStat('📱 A phone is connecting…');
+   const tm=setTimeout(()=>{if(!p)ctlStat('A phone could not finish connecting (network?). '+phoneTxt())},15000);c.on('error',e=>ctlStat('Phone connection error: '+((e&&e.type)||e)));
+   c.on('open',()=>{clearTimeout(tm);const used=phones().map(q=>q.slot);let slot=0;while(used.includes(slot))slot++;
     if(slot>=PAL.length){try{c.send(JSON.stringify({t:'full'}))}catch(e){}setTimeout(()=>{try{c.close()}catch(e){}},400);return}
     p=newPlayer('phone',PAL[slot],slot,c);ctlStat(phoneTxt());sendTo(p,{t:'me',c:hex(p.col),n:slot+1});sendState()});
    c.on('data',d=>{if(p){try{onPhone(p,JSON.parse(d))}catch(e){}}});
