@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Bronco Shooter</title>
+<title>Shooter</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#0b1020;color:#e8eefc;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -62,7 +62,7 @@ body.ctl{touch-action:none}
 <div id="flash"></div>
 
 <div id="menu" class="ov">
- <h1>🎯 Bronco Shooter</h1>
+ <h1>🎯 Shooter</h1>
  <p>Targets rush at you from the front and everything stays on screen. Shoot them before they reach you &mdash; <b>5 hits and it&rsquo;s game over</b>. Aim with your phone&rsquo;s motion sensor, tap to fire. Tilt and turn your phone to move the gun. Friends can join with their own phones: each gets a colour, and you share the 5 hearts. A pink heart now and then: shoot it to win a life back.</p>
  <div class="row"><button id="go">▶ Start game</button></div>
  <div class="row"><button id="ctb" class="sec">📱 Phone controller</button><button id="lmo" class="sec">📲 Use this device&rsquo;s motion</button></div>
@@ -101,7 +101,7 @@ function aimRaw(al,be,ga,mode){
 
 // =====================================================================  PHONE CONTROLLER PAGE
 async function ctlMain(){
- document.title='Bronco Shooter controller';document.body.className='ctl';
+ document.title='Shooter controller';document.body.className='ctl';
  document.body.innerHTML=`<div id="cw"><h1 id="ct">🎯 Shooter controller</h1><div id="cs">Type the room name shown on the game page.</div>
  <div id="cj"><input id="cr" placeholder="room name" autocapitalize="off" autocomplete="off"><button id="cc">Connect &amp; enable motion</button></div>
  <div id="cg"><div id="ci"><span id="ch"></span><span id="cp">0</span></div><button id="cf">FIRE</button>
@@ -179,11 +179,6 @@ async function hostMain(){
  const pm=[0x3b4a6b,0x4a3b6b,0x2f6b5a,0x6b4a3b].map(c=>new THREE.MeshStandardMaterial({color:c,flatShading:true,roughness:.8}));
  for(let i=0;i<34;i++){const a=rnd()*6.283,r=26+rnd()*75,h=3+rnd()*15,w=.8+rnd()*1.8;
   const m=new THREE.Mesh(new THREE.CylinderGeometry(w*.8,w,h,6),pm[i%4]);m.position.set(Math.sin(a)*r,h/2,-Math.cos(a)*r);S.add(m)}
- [['N',0,0xff5050],['E',90,0xffd23f],['S',180,0x4cc3ff],['W',270,0x60e08a]].forEach(([L,deg,col])=>{
-  const a=deg*D2R,x=Math.sin(a)*66,z=-Math.cos(a)*66;
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,16,8),new THREE.MeshBasicMaterial({color:col}));pole.position.set(x,8,z);S.add(pole);
-  const c2=document.createElement('canvas');c2.width=c2.height=128;const g=c2.getContext('2d');g.fillStyle='#'+col.toString(16).padStart(6,'0');g.font='bold 100px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(L,64,70);
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c2),fog:false}));sp.scale.set(9,9,1);sp.position.set(x,21,z);S.add(sp)});
  {const n=500,p=new Float32Array(n*3);for(let i=0;i<n;i++){const a=rnd()*6.283,e=rnd()*1.4+.1,r=300;p[i*3]=Math.cos(a)*Math.cos(e)*r;p[i*3+1]=Math.sin(e)*r;p[i*3+2]=Math.sin(a)*Math.cos(e)*r}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));S.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,fog:false})))}
 
