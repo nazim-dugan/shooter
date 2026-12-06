@@ -77,7 +77,8 @@ body.ctl{touch-action:none}
 const Q=new URLSearchParams(location.search),ROOM=Q.get('room'),PFX='bronco-shoot-';
 const PEER_URL='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',THREE_URL='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 const YAW=60;   // aim range: +-60 degrees = 120 degrees in front of you
-const MIDP=40;   // a phone held vertical aims this many degrees above the horizon = the middle of the sky, where most targets are
+const AIMMID=28,GAIN=1.5;   // the neutral hold aims AIMMID degrees above the horizon (middle of the sky); GAIN = screen degrees per degree of wrist movement, so you can sit still
+const NEUT={up:-35,flat:55};   // phone pitch in the neutral hold = reading position: 'up' = back of the phone ~35 deg below the horizon, 'flat' = top edge ~55 deg up
 const D2R=Math.PI/180,wrap=a=>((a+540)%360)-180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cleanRoom=s=>String(s||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
 const loadJS=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error(u));document.head.appendChild(s)});
@@ -103,14 +104,14 @@ async function ctlMain(){
  <div id="cb"><button id="cz" class="sec">⟲ Recentre</button><button id="cm" class="sec"></button></div></div></div>`;
  const $=id=>document.getElementById(id),say=t=>$('cs').textContent=t;
  $('cr').value=cleanRoom(ROOM)||store('bs-room')||'';
- let peer=null,conn=null,raw=null,cal=0,pOff=0,needCal=false,mode=store('bs-mode')==='flat'?'flat':'up',lastEv=0,motionOn=false,timer=0,wl=null;
- const modeTxt=()=>$('cm').textContent=mode==='flat'?'Hold: flat (top edge)':'Hold: upright (back)';modeTxt();
+ let peer=null,conn=null,raw=null,cal=0,needCal=false,mode=store('bs-mode')==='flat'?'flat':'up',lastEv=0,motionOn=false,timer=0,wl=null;let pN=NEUT[mode];
+ const modeTxt=()=>$('cm').textContent=mode==='flat'?'Hold: top edge forward':'Hold: reading position';modeTxt();
  const send=o=>{try{if(conn&&conn.open)conn.send(JSON.stringify(o))}catch(e){}};
  function onOri(e){if(e.alpha==null||e.beta==null)return;raw=aimRaw(e.alpha,e.beta,e.gamma||0,mode);lastEv=performance.now();if(needCal){cal=raw.h;needCal=false}}
  function startMotion(){if(motionOn)return;motionOn=true;addEventListener('deviceorientation',onOri);
   setTimeout(()=>{if(!lastEv)say('No motion data. The page must be opened with https:// on a phone with motion sensors.')},2000)}
- $('cm').onclick=()=>{mode=mode==='flat'?'up':'flat';store('bs-mode',mode);modeTxt();needCal=true;pOff=0};
- $('cz').onclick=()=>{if(raw){cal=raw.h;pOff=-raw.p}};   // the way you hold it now = straight ahead, middle of the sky
+ $('cm').onclick=()=>{mode=mode==='flat'?'up':'flat';store('bs-mode',mode);modeTxt();needCal=true;pN=NEUT[mode]};
+ $('cz').onclick=()=>{if(raw){cal=raw.h;pN=raw.p}};   // the way you hold it now = straight ahead, middle of the sky
  const hearts=n=>'♥'.repeat(Math.max(0,n))+'<span class="x">'+'♥'.repeat(Math.max(0,5-n))+'</span>';
  function onData(d){let m;try{m=JSON.parse(d)}catch(e){return}
   if(m.t==='st'){$('ch').innerHTML=hearts(m.hp);$('cp').textContent=m.score;$('cf').textContent=m.s==='play'?'FIRE':m.s==='over'?'AGAIN':m.s==='paused'?'PAUSED':'START';
@@ -123,7 +124,7 @@ async function ctlMain(){
   peer.on('error',e=>say(e.type==='peer-unavailable'?'Room not found. Open the room on the game page first.':'Connection problem: '+e.type));
   peer.on('open',()=>{conn=peer.connect(PFX+n+'-ctl');
    conn.on('open',()=>{$('cj').style.display='none';$('cg').style.display='flex';say('Connected. Press the button to start.');needCal=true;
-    clearInterval(timer);timer=setInterval(()=>{if(raw)send({t:'a',h:+wrap(raw.h-cal).toFixed(1),p:+(raw.p+MIDP+pOff).toFixed(1)})},33);
+    clearInterval(timer);timer=setInterval(()=>{if(raw)send({t:'a',h:+(GAIN*wrap(raw.h-cal)).toFixed(1),p:+(AIMMID+GAIN*(raw.p-pN)).toFixed(1)})},33);
     try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>wl=l).catch(()=>{})}catch(e){}});
    conn.on('data',onData);
    conn.on('close',()=>{clearInterval(timer);$('cg').style.display='none';$('cj').style.display='flex';say('Disconnected. Tap Connect to rejoin.')})})}
@@ -212,7 +213,7 @@ async function hostMain(){
  // ---- state ----
  const G={state:'menu',hp:5,score:0,kills:0,shots:0,hits:0,t:0,spawnT:1,lastShot:0,overAt:0,mouse:false,lock:false};
  const A={h:0,p:0},C={h:0,p:0};          // target / current aim (heading deg clockwise from north, pitch deg up)
- let targets=[],shake=0,recoil=0,phoneAt=0,localAt=0,local=false,rawL=null,calL=0,pOffL=0,needCalL=false,conn=null,peer=null;
+ let targets=[],shake=0,recoil=0,phoneAt=0,localAt=0,local=false,rawL=null,calL=0,pNL=NEUT.up,needCalL=false,conn=null,peer=null;
  const phoneOn=()=>!!(conn&&conn.open),motionLive=()=>performance.now()-phoneAt<1500||(local&&performance.now()-localAt<1500);
  const aimDir=()=>{const h=C.h*D2R,p=C.p*D2R;return new THREE.Vector3(Math.sin(h)*Math.cos(p),Math.sin(p),-Math.cos(h)*Math.cos(p))};
  const sendPhone=o=>{try{if(conn&&conn.open)conn.send(JSON.stringify(o))}catch(e){}};
@@ -262,12 +263,12 @@ async function hostMain(){
  addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();fire()}else if(e.code==='KeyP'||e.code==='Escape'){G.state==='play'?pause():resume()}else if(e.code==='KeyR')recenterLocal()});
 
  // ---- input: this device's own motion (phone playing on its own screen) ----
- function onLocal(e){if(e.alpha==null||e.beta==null)return;rawL=aimRaw(e.alpha,e.beta,e.gamma||0,'up');localAt=performance.now();if(needCalL){calL=rawL.h;needCalL=false}A.h=clamp(wrap(rawL.h-calL),-VIEW.yaw,VIEW.yaw);A.p=clamp(rawL.p+MIDP+pOffL,VIEW.pMin,VIEW.pMax)}
+ function onLocal(e){if(e.alpha==null||e.beta==null)return;rawL=aimRaw(e.alpha,e.beta,e.gamma||0,'up');localAt=performance.now();if(needCalL){calL=rawL.h;needCalL=false}A.h=clamp(GAIN*wrap(rawL.h-calL),-VIEW.yaw,VIEW.yaw);A.p=clamp(AIMMID+GAIN*(rawL.p-pNL),VIEW.pMin,VIEW.pMax)}
  async function enableLocal(){audio();try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){$('lms').textContent='Motion access was refused.';return}}
-  if(!local){addEventListener('deviceorientation',onLocal)}local=true;needCalL=true;$('lmo').textContent='✓ Motion on';$('lms').textContent='Hold the phone upright: it then aims at the middle of the sky. Tilt it to aim lower or higher, tap the screen to fire. “Recentre” makes the way you hold it now the middle.';
+  if(!local){addEventListener('deviceorientation',onLocal)}local=true;needCalL=true;$('lmo').textContent='✓ Motion on';$('lms').textContent='Hold the phone the way you read it: it then aims at the middle of the sky. Small wrist movements are enough; tap the screen to fire. “Recentre” makes the way you hold it now the middle.';
   setTimeout(()=>{if(!localAt)$('lms').textContent='No motion data. This device needs motion sensors and the page needs https://.'},2000)}catch(e){$('lms').textContent='Could not read motion (needs https://).'}}
  $('lmo').onclick=enableLocal;
- function recenterLocal(){if(rawL){calL=rawL.h;pOffL=-rawL.p}}
+ function recenterLocal(){if(rawL){calL=rawL.h;pNL=rawL.p}}
  $('rc').onclick=e=>{e.stopPropagation();recenterLocal()};
  $('rc').addEventListener('pointerdown',e=>e.stopPropagation());
 
