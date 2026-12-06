@@ -44,6 +44,8 @@ body.ctl{touch-action:none}
 #cf{flex:1;border-radius:28px;font-size:46px;letter-spacing:3px;background:radial-gradient(circle at 50% 40%,#ff6a5a,#c01e2e);box-shadow:0 8px 30px #c01e2e66,inset 0 -6px 0 #0004}
 #cf:active,#cf.p{transform:scale(.985);filter:brightness(1.15)}
 #cb{display:flex;gap:10px}#cb button{flex:1}
+#cl{display:flex;gap:10px;align-items:center;font-weight:600;color:#aebbd8}#cl b{min-width:52px;text-align:right;color:#fff}
+#sl{flex:1;width:auto;padding:0;border:0;background:none;accent-color:#ff6a5a;height:38px;touch-action:pan-x}
 </style>
 </head>
 <body>
@@ -101,11 +103,14 @@ async function ctlMain(){
  document.body.innerHTML=`<div id="cw"><h1>🎯 Shooter controller</h1><div id="cs">Type the room name shown on the game page.</div>
  <div id="cj"><input id="cr" placeholder="room name" autocapitalize="off" autocomplete="off"><button id="cc">Connect &amp; enable motion</button></div>
  <div id="cg"><div id="ci"><span id="ch"></span><span id="cp">0</span></div><button id="cf">FIRE</button>
+ <div id="cl"><span>Sensitivity</span><input type="range" id="sl" min="0.4" max="3" step="0.05"><b id="sv"></b></div>
  <div id="cb"><button id="cz" class="sec">⟲ Recentre</button><button id="cm" class="sec"></button></div></div></div>`;
  const $=id=>document.getElementById(id),say=t=>$('cs').textContent=t;
  $('cr').value=cleanRoom(ROOM)||store('bs-room')||'';
- let peer=null,conn=null,raw=null,cal=0,needCal=false,mode=store('bs-mode')==='flat'?'flat':'up',lastEv=0,motionOn=false,timer=0,wl=null;let pN=NEUT[mode];
+ let peer=null,conn=null,raw=null,cal=0,needCal=false,mode=store('bs-mode')==='flat'?'flat':'up',lastEv=0,motionOn=false,timer=0,wl=null;let pN=NEUT[mode],sens=clamp(+store('bs-sens')||1,.4,3);
  const modeTxt=()=>$('cm').textContent=mode==='flat'?'Mode: point like a gun':'Mode: reading position';modeTxt();
+ $('sl').value=sens;$('sv').textContent=sens.toFixed(2)+'×';
+ $('sl').oninput=()=>{sens=clamp(+$('sl').value||1,.4,3);$('sv').textContent=sens.toFixed(2)+'×';store('bs-sens',sens)};   // how far the gun moves for a given phone movement
  const send=o=>{try{if(conn&&conn.open)conn.send(JSON.stringify(o))}catch(e){}};
  function onOri(e){if(e.alpha==null||e.beta==null)return;raw=aimRaw(e.alpha,e.beta,e.gamma||0,mode);lastEv=performance.now();if(needCal){cal=raw.h;needCal=false}}
  function startMotion(){if(motionOn)return;motionOn=true;addEventListener('deviceorientation',onOri);
@@ -124,7 +129,7 @@ async function ctlMain(){
   peer.on('error',e=>say(e.type==='peer-unavailable'?'Room not found. Open the room on the game page first.':'Connection problem: '+e.type));
   peer.on('open',()=>{conn=peer.connect(PFX+n+'-ctl');
    conn.on('open',()=>{$('cj').style.display='none';$('cg').style.display='flex';say('Connected. Press the button to start.');needCal=true;
-    clearInterval(timer);timer=setInterval(()=>{if(raw){const g=mode==='flat'?GAINF:GAIN;send({t:'a',h:+(g*wrap(raw.h-cal)).toFixed(1),p:+(AIMMID+g*(raw.p-pN)).toFixed(1)})}},33);
+    clearInterval(timer);timer=setInterval(()=>{if(raw){const g=(mode==='flat'?GAINF:GAIN)*sens;send({t:'a',h:+(g*wrap(raw.h-cal)).toFixed(1),p:+(AIMMID+g*(raw.p-pN)).toFixed(1)})}},33);
     try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>wl=l).catch(()=>{})}catch(e){}});
    conn.on('data',onData);
    conn.on('close',()=>{clearInterval(timer);$('cg').style.display='none';$('cj').style.display='flex';say('Disconnected. Tap Connect to rejoin.')})})}
