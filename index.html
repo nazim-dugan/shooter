@@ -16,7 +16,7 @@ input{font:inherit;padding:11px 12px;border-radius:10px;border:1px solid #3a4666
 .ov h1{margin:0;font-size:38px;letter-spacing:.5px}
 .ov p{margin:0;max-width:440px;color:#aebbd8;line-height:1.45}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:2;display:none}
-#cross{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px}
+#cross{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;will-change:transform}
 #cross:before,#cross:after{content:"";position:absolute;background:#fff;opacity:.9}
 #cross:before{left:16px;top:0;width:2px;height:34px;-webkit-mask:linear-gradient(#000 0 30%,transparent 30% 70%,#000 70%);mask:linear-gradient(#000 0 30%,transparent 30% 70%,#000 70%)}
 #cross:after{top:16px;left:0;height:2px;width:34px;-webkit-mask:linear-gradient(90deg,#000 0 30%,transparent 30% 70%,#000 70%);mask:linear-gradient(90deg,#000 0 30%,transparent 30% 70%,#000 70%)}
@@ -59,7 +59,7 @@ body.ctl{touch-action:none}
 
 <div id="menu" class="ov">
  <h1>🎯 Bronco Shooter</h1>
- <p>Targets rush at you from the front (you can turn 120&deg;). Shoot them before they reach you &mdash; <b>5 hits and it&rsquo;s game over</b>. Aim with your phone&rsquo;s motion sensor, tap to fire. Watch the radar for the ones at the edges!</p>
+ <p>Targets rush at you from the front and everything stays on screen. Shoot them before they reach you &mdash; <b>5 hits and it&rsquo;s game over</b>. Aim with your phone&rsquo;s motion sensor, tap to fire. Tilt and turn your phone to move the gun.</p>
  <div class="row"><button id="go">▶ Start game</button></div>
  <div class="row"><button id="ctb" class="sec">📱 Phone controller</button><button id="lmo" class="sec">📲 Use this device&rsquo;s motion</button></div>
  <div id="ctp">Needs internet. Type a room name and tap Open, then open the link below on your phone (or open this page there and add <b>?room=name</b>). With a phone connected you can also start and restart by pressing FIRE.<br><br>
@@ -146,7 +146,12 @@ async function hostMain(){
  const S=new THREE.Scene();S.background=new THREE.Color(0x0b1020);S.fog=new THREE.Fog(0x0b1020,45,170);
  const cam=new THREE.PerspectiveCamera(72,1,.1,500);cam.rotation.order='YXZ';cam.position.set(0,1.6,0);S.add(cam);
  const EYE=new THREE.Vector3(0,1.6,0);
- const resize=()=>{R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',resize);resize();
+ const CAMP=12;   // the camera never turns: it looks straight ahead, tilted up a little so there is more sky than ground
+ const VIEW={yaw:55,pMin:-25,pMax:45};   // how far the gun can aim; fitted to what the screen shows
+ const resize=()=>{const asp=innerWidth/innerHeight;R.setSize(innerWidth,innerHeight,false);
+  const vf=clamp(2*Math.atan(Math.tan(YAW*D2R)/asp)/D2R,40,105);cam.fov=vf;cam.aspect=asp;cam.updateProjectionMatrix();   // ~120 deg wide when the screen is wide enough
+  const vh=vf/2,hh=Math.atan(Math.tan(vh*D2R)*asp)/D2R;VIEW.yaw=Math.min(YAW,hh*.94);VIEW.pMin=CAMP-vh*.92;VIEW.pMax=CAMP+vh*.92};
+ addEventListener('resize',resize);resize();
  S.add(new THREE.HemisphereLight(0x9bb8ff,0x203038,.95));const dl=new THREE.DirectionalLight(0xffffff,.7);dl.position.set(20,40,10);S.add(dl);
 
  // ---- scenery: ground, grid, pillars, stars and compass markers so you can see where you are turning ----
@@ -166,10 +171,10 @@ async function hostMain(){
 
  // ---- gun in view ----
  const gun=new THREE.Group(),gm=new THREE.MeshStandardMaterial({color:0x2a2f3a,metalness:.6,roughness:.4});
- const barrel=new THREE.Mesh(new THREE.BoxGeometry(.07,.08,.7),gm);barrel.position.set(0,0,-.35);
- const grip=new THREE.Mesh(new THREE.BoxGeometry(.07,.2,.09),gm);grip.position.set(0,-.12,-.05);grip.rotation.x=.25;
- const tip=new THREE.Mesh(new THREE.BoxGeometry(.02,.03,.05),new THREE.MeshBasicMaterial({color:0xff5050}));tip.position.set(0,.06,-.62);
- gun.add(barrel,grip,tip);gun.position.set(.22,-.22,-.45);cam.add(gun);
+ const barrel=new THREE.Mesh(new THREE.BoxGeometry(.07,.08,.7),gm);barrel.position.set(0,0,.35);
+ const grip=new THREE.Mesh(new THREE.BoxGeometry(.07,.2,.09),gm);grip.position.set(0,-.12,.05);grip.rotation.x=-.25;
+ const tip=new THREE.Mesh(new THREE.BoxGeometry(.02,.03,.05),new THREE.MeshBasicMaterial({color:0xff5050}));tip.position.set(0,.06,.62);
+ gun.add(barrel,grip,tip);gun.scale.setScalar(1.6);S.add(gun);
 
  // ---- particles + tracer ----
  const NP=500,pPos=new Float32Array(NP*3),pCol=new Float32Array(NP*3),pBase=new Float32Array(NP*3),pVel=new Float32Array(NP*3),pLife=new Float32Array(NP);let pIdx=0;
@@ -185,7 +190,7 @@ async function hostMain(){
   pg.attributes.position.needsUpdate=true;pg.attributes.color.needsUpdate=true}
  const trGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);
  const tr=new THREE.Line(trGeo,new THREE.LineBasicMaterial({color:0xfff2a0,fog:false}));tr.frustumCulled=false;tr.visible=false;S.add(tr);let trT=0;
- function tracer(e){cam.updateMatrixWorld();const mz=cam.localToWorld(new THREE.Vector3(.22,-.2,-1));const a=trGeo.attributes.position;a.setXYZ(0,mz.x,mz.y,mz.z);a.setXYZ(1,e.x,e.y,e.z);a.needsUpdate=true;tr.visible=true;trT=.06}
+ function tracer(e){gun.updateMatrixWorld(true);const mz=gun.localToWorld(new THREE.Vector3(0,.06,.65));const a=trGeo.attributes.position;a.setXYZ(0,mz.x,mz.y,mz.z);a.setXYZ(1,e.x,e.y,e.z);a.needsUpdate=true;tr.visible=true;trT=.06}
 
  // ---- sound (tiny synthesized beeps) ----
  let AC=null;const audio=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}};
@@ -194,7 +199,7 @@ async function hostMain(){
  const SFX={shoot:()=>tone(900,120,.12,'square',.06),hit:()=>tone(300,520,.08,'triangle',.12),kill:()=>tone(400,1100,.16,'triangle',.14),dmg:()=>tone(140,45,.4,'sawtooth',.2)};
 
  // ---- targets ----
- const TYPES={drone:{r:1.1,hp:1,sp:7,pts:100,col:0xff4d4d,y:[1.5,12]},runner:{r:.75,hp:1,sp:13,pts:150,col:0xffd23f,y:[.8,4]},tank:{r:2.1,hp:3,sp:4,pts:300,col:0xb26bff,y:[2,3.5]}};
+ const TYPES={drone:{r:1.1,hp:1,sp:7,pts:100,col:0xff4d4d,e:[5,36]},runner:{r:.75,hp:1,sp:13,pts:150,col:0xffd23f,e:[-1,7]},tank:{r:2.1,hp:3,sp:4,pts:300,col:0xb26bff,e:[0,14]}};
  const GEO={ico:new THREE.IcosahedronGeometry(1,0),ring:new THREE.TorusGeometry(1.5,.08,6,20),oct:new THREE.OctahedronGeometry(1,0),box:new THREE.BoxGeometry(1,1,1)};
  function mkTarget(type){const T=TYPES[type],g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color:T.col,emissive:T.col,emissiveIntensity:.5,flatShading:true,roughness:.5});let body;
   if(type==='drone'){body=new THREE.Mesh(GEO.ico,mat);body.scale.setScalar(T.r*.8);const ring=new THREE.Mesh(GEO.ring,mat);ring.scale.setScalar(T.r*.75);ring.rotation.x=Math.PI/2;g.add(ring);g.ring=ring}
@@ -221,7 +226,7 @@ async function hostMain(){
   show('menu',0);show('over',0);show('pause',0);$('hud').style.display='block';$('rc').style.display=local?'block':'none';
   $('hint').textContent=phoneOn()||local?'Aim with the phone — tap to fire':'Mouse: move to aim, click to fire';hudHP();hudScore();sendState()}
  function pause(){if(G.state!=='play')return;G.state='paused';show('pause',1);sendState()}
- function resume(){if(G.state!=='paused')return;if(G.mouse&&cv.requestPointerLock)try{cv.requestPointerLock()}catch(e){}G.state='play';show('pause',0);sendState()}
+ function resume(){if(G.state!=='paused')return;G.state='play';show('pause',0);sendState()}
  function gameOver(){G.state='over';G.overAt=performance.now();const b=Math.max(best(),G.score);store('bs-best',b);
   $('ov1').textContent='Score '+G.score+(G.score>=b&&G.score>0?'  — new best!':'');
   $('ov2').textContent=G.kills+' targets down · '+Math.floor(G.t)+' s · accuracy '+(G.shots?Math.round(100*G.hits/G.shots):0)+'%';
@@ -229,8 +234,8 @@ async function hostMain(){
 
  function spawn(){const t=G.t,w=Math.random();let type='drone';
   if(t>=40)type=w<.5?'drone':w<.8?'runner':'tank';else if(t>=15)type=w<.7?'drone':'runner';
-  const T=TYPES[type];const az=(Math.random()*2-1)*(YAW+12)*D2R;   // targets only come from the front arc (a little wider than your aim range)
-  const r=78,y=T.y[0]+Math.random()*(T.y[1]-T.y[0]),m=mkTarget(type);m.position.set(Math.sin(az)*r,y,-Math.cos(az)*r);S.add(m);
+  const T=TYPES[type];const az=(Math.random()*2-1)*VIEW.yaw*.92*D2R;   // always inside the visible area
+  const r=78,e=Math.min(T.e[0]+Math.random()*(T.e[1]-T.e[0]),VIEW.pMax-6)*D2R,m=mkTarget(type);m.position.set(Math.sin(az)*Math.cos(e)*r,Math.max(T.r*.7+.1,EYE.y+Math.sin(e)*r),-Math.cos(az)*Math.cos(e)*r);S.add(m);
   targets.push({m,type,T,hp:T.hp,ph:Math.random()*6.283,t:0,flash:0})}
  function killTarget(t,dmg){S.remove(t.m);targets.splice(targets.indexOf(t),1);burst(t.m.position,t.T.col,dmg?10:36);
   if(!dmg){G.score+=t.T.pts;G.kills++;SFX.kill();hudScore();sendState()}}
@@ -249,13 +254,14 @@ async function hostMain(){
   if(b){G.hits++;b.hp--;b.flash=.12;if(b.hp<=0)killTarget(b,0);else{SFX.hit();burst(b.m.position,b.T.col,10)}}}
 
  // ---- input: mouse ----
- cv.addEventListener('pointerdown',e=>{audio();if(G.state==='paused'){resume();return}if(G.state==='play')fire()});
- addEventListener('mousemove',e=>{if(G.state!=='play'||motionLive())return;if(document.pointerLockElement===cv||e.buttons){A.h=clamp(A.h+e.movementX*.1,-YAW,YAW);A.p=clamp(A.p-e.movementY*.1,-80,80);C.h=A.h;C.p=A.p}});
- document.addEventListener('pointerlockchange',()=>{const on=document.pointerLockElement===cv;if(!on&&G.lock&&G.state==='play'&&G.mouse)pause();G.lock=on});
+ function aimFromScreen(x,y){cam.updateMatrixWorld();const v=new THREE.Vector3(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(cam).sub(cam.position).normalize();
+  A.h=clamp(Math.atan2(v.x,-v.z)/D2R,-VIEW.yaw,VIEW.yaw);A.p=clamp(Math.asin(clamp(v.y,-1,1))/D2R,VIEW.pMin,VIEW.pMax);C.h=A.h;C.p=A.p}
+ cv.addEventListener('pointermove',e=>{if(G.state==='play'&&!motionLive())aimFromScreen(e.clientX,e.clientY)});   // mouse / finger: the gun goes where the pointer is
+ cv.addEventListener('pointerdown',e=>{audio();if(G.state==='play'){if(!motionLive())aimFromScreen(e.clientX,e.clientY);fire()}});
  addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();fire()}else if(e.code==='KeyP'||e.code==='Escape'){G.state==='play'?pause():resume()}else if(e.code==='KeyR'&&rawL)calL=rawL.h});
 
  // ---- input: this device's own motion (phone playing on its own screen) ----
- function onLocal(e){if(e.alpha==null||e.beta==null)return;rawL=aimRaw(e.alpha,e.beta,e.gamma||0,'up');localAt=performance.now();if(needCalL){calL=rawL.h;needCalL=false}A.h=clamp(wrap(rawL.h-calL),-YAW,YAW);A.p=rawL.p}
+ function onLocal(e){if(e.alpha==null||e.beta==null)return;rawL=aimRaw(e.alpha,e.beta,e.gamma||0,'up');localAt=performance.now();if(needCalL){calL=rawL.h;needCalL=false}A.h=clamp(wrap(rawL.h-calL),-VIEW.yaw,VIEW.yaw);A.p=clamp(rawL.p,VIEW.pMin,VIEW.pMax)}
  async function enableLocal(){audio();try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){$('lms').textContent='Motion access was refused.';return}}
   if(!local){addEventListener('deviceorientation',onLocal)}local=true;needCalL=true;$('lmo').textContent='✓ Motion on';$('lms').textContent='Hold the phone upright and point its back at the action. Tap the screen to fire. “Recentre” resets the forward direction.';
   setTimeout(()=>{if(!localAt)$('lms').textContent='No motion data. This device needs motion sensors and the page needs https://.'},2000)}catch(e){$('lms').textContent='Could not read motion (needs https://).'}}
@@ -265,7 +271,7 @@ async function hostMain(){
 
  // ---- input: phone controller over PeerJS (same room technique as Bronco Drive) ----
  const ctlStat=t=>$('ctt').textContent=t;
- function onPhone(m){if(m.t==='a'){A.h=clamp(+m.h||0,-YAW,YAW);A.p=clamp(+m.p||0,-80,80);phoneAt=performance.now()}else if(m.t==='f'){phoneAt=performance.now();fire()}}
+ function onPhone(m){if(m.t==='a'){A.h=clamp(+m.h||0,-VIEW.yaw,VIEW.yaw);A.p=clamp(+m.p||0,VIEW.pMin,VIEW.pMax);phoneAt=performance.now()}else if(m.t==='f'){phoneAt=performance.now();fire()}}
  function ctlClose(){try{conn&&conn.close();peer&&peer.destroy()}catch(e){}peer=conn=null}
  function ctlOpen(){audio();if(typeof Peer==='undefined'){ctlStat('This needs internet and the PeerJS library, which is not available here.');return}
   const n=cleanRoom($('ctn').value);if(!n){ctlStat('Type a room name first.');return}store('bs-room',n);
@@ -282,20 +288,17 @@ async function hostMain(){
 
 async function begin(){audio();
   if(!phoneOn()&&!local&&matchMedia('(pointer:coarse)').matches)await enableLocal();   // on a phone, Start turns the motion aiming on by itself
-  G.mouse=!phoneOn()&&!local;if(G.mouse&&cv.requestPointerLock){try{cv.requestPointerLock()}catch(e){}}startGame()}
+  startGame()}
  $('go').onclick=begin;$('again').onclick=begin;
- // fallback on touch screens without motion data: drag a finger to look around
- let tp=null;cv.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'||G.state!=='play'||motionLive())return;if(tp){A.h=clamp(A.h+(e.clientX-tp.x)*.25,-YAW,YAW);A.p=clamp(A.p-(e.clientY-tp.y)*.25,-80,80);C.h=A.h;C.p=A.p}tp={x:e.clientX,y:e.clientY}});
- ['pointerup','pointercancel'].forEach(k=>cv.addEventListener(k,()=>tp=null));
  $('rs').onclick=()=>{audio();resume()};
 
  // ---- radar ----
  const rc=$('rad').getContext('2d'),RS=160;
  function radar(){rc.clearRect(0,0,RS,RS);const c=RS/2,rr=c-6;rc.fillStyle='rgba(8,14,28,.6)';rc.beginPath();rc.arc(c,c,rr,0,6.283);rc.fill();
   rc.strokeStyle='rgba(120,160,220,.35)';rc.lineWidth=1;[.33,.66,1].forEach(k=>{rc.beginPath();rc.arc(c,c,rr*k,0,6.283);rc.stroke()});
-  const hf=Math.atan(Math.tan(36*D2R)*cam.aspect);rc.fillStyle='rgba(120,200,255,.16)';rc.beginPath();rc.moveTo(c,c);rc.arc(c,c,rr,-Math.PI/2-hf,-Math.PI/2+hf);rc.closePath();rc.fill();
-  rc.strokeStyle='rgba(255,210,80,.45)';rc.lineWidth=1;[-YAW,YAW].forEach(a=>{const q=(a-C.h)*D2R;rc.beginPath();rc.moveTo(c,c);rc.lineTo(c+Math.sin(q)*rr,c-Math.cos(q)*rr);rc.stroke()});   // edges of your aim range
-  for(const t of targets){const x=t.m.position.x,z=t.m.position.z,d=Math.hypot(x,z),az=Math.atan2(x,-z)-C.h*D2R,k=Math.min(1,d/80)*rr,px=c+Math.sin(az)*k,py=c-Math.cos(az)*k;
+  const hf=Math.atan(Math.tan(cam.fov/2*D2R)*cam.aspect);rc.fillStyle='rgba(120,200,255,.16)';rc.beginPath();rc.moveTo(c,c);rc.arc(c,c,rr,-Math.PI/2-hf,-Math.PI/2+hf);rc.closePath();rc.fill();
+  rc.strokeStyle='rgba(255,210,80,.45)';rc.lineWidth=1;{const q=C.h*D2R;rc.beginPath();rc.moveTo(c,c);rc.lineTo(c+Math.sin(q)*rr,c-Math.cos(q)*rr);rc.stroke()}   // where the gun points
+  for(const t of targets){const x=t.m.position.x,z=t.m.position.z,d=Math.hypot(x,z),az=Math.atan2(x,-z),k=Math.min(1,d/80)*rr,px=c+Math.sin(az)*k,py=c-Math.cos(az)*k;
    rc.fillStyle=hex(t.T.col);rc.beginPath();rc.arc(px,py,t.type==='tank'?5:3.5,0,6.283);rc.fill();
    if(d<22){rc.strokeStyle='#fff';rc.lineWidth=1.5;rc.beginPath();rc.arc(px,py,7,0,6.283);rc.stroke()}}
   rc.fillStyle='#fff';rc.beginPath();rc.arc(c,c,3,0,6.283);rc.fill()}
@@ -314,7 +317,7 @@ async function begin(){audio();
     const dx=-m.position.x,dy=EYE.y-m.position.y,dz=-m.position.z,dist=Math.hypot(dx,dy,dz),st=t.T.sp*mult*dt;
     if(dist<2.4){killTarget(t,1);hurt();if(G.state!=='play')break;continue}
     m.position.x+=dx/dist*st;m.position.y+=dy/dist*st;m.position.z+=dz/dist*st;
-    if(t.type==='runner'){const s=Math.sin(t.t*4+t.ph)*3*dt;m.position.x+=-dz/dist*s;m.position.z+=dx/dist*s}
+    if(t.type==='runner'){const s=Math.sin(t.t*3+t.ph)*dist*.35*dt;m.position.x+=-dz/dist*s;m.position.z+=dx/dist*s}
     if(t.type==='drone'){m.position.y+=Math.sin(t.t*2+t.ph)*.8*dt;if(m.ring)m.ring.rotation.z+=dt*3}
     m.lookAt(0,m.position.y,0);
     if(t.flash>0){t.flash-=dt;m.mat.emissiveIntensity=2}else m.mat.emissiveIntensity=.5}
@@ -322,8 +325,9 @@ async function begin(){audio();
   updParticles(dt);
   if(trT>0){trT-=dt;if(trT<=0)tr.visible=false}
   recoil=Math.max(0,recoil-dt*8);shake=Math.max(0,shake-dt*2.5);
-  cam.rotation.y=-C.h*D2R+(Math.random()-.5)*shake*.05;cam.rotation.x=C.p*D2R+recoil*.012;cam.rotation.z=(Math.random()-.5)*shake*.06;
-  gun.position.z=-.45+recoil*.05;gun.rotation.x=recoil*.08;
+  cam.rotation.y=(Math.random()-.5)*shake*.05;cam.rotation.x=CAMP*D2R+(Math.random()-.5)*shake*.03;cam.rotation.z=(Math.random()-.5)*shake*.06;cam.updateMatrixWorld();
+  const ad=aimDir(),tgt=EYE.clone().addScaledVector(ad,50),gp=cam.localToWorld(new THREE.Vector3(0,-.55,-1.2));gp.addScaledVector(ad,-recoil*.07);gun.position.copy(gp);gun.lookAt(tgt);
+  const sp=tgt.project(cam);$('cross').style.transform='translate('+((sp.x*.5+.5)*innerWidth)+'px,'+((-sp.y*.5+.5)*innerHeight)+'px)';cv.style.cursor=G.state==='play'?'none':'default';
   R.render(S,cam);if(G.state!=='menu')radar()}
  requestAnimationFrame(frame);
 }
