@@ -16,10 +16,10 @@ input{font:inherit;padding:11px 12px;border-radius:10px;border:1px solid #3a4666
 .ov h1{margin:0;font-size:38px;letter-spacing:.5px}
 .ov p{margin:0;max-width:440px;color:#aebbd8;line-height:1.45}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:2;display:none}
-#cross{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;will-change:transform}
-#cross:before,#cross:after{content:"";position:absolute;background:#fff;opacity:.9}
-#cross:before{left:16px;top:0;width:2px;height:34px;-webkit-mask:linear-gradient(#000 0 30%,transparent 30% 70%,#000 70%);mask:linear-gradient(#000 0 30%,transparent 30% 70%,#000 70%)}
-#cross:after{top:16px;left:0;height:2px;width:34px;-webkit-mask:linear-gradient(90deg,#000 0 30%,transparent 30% 70%,#000 70%);mask:linear-gradient(90deg,#000 0 30%,transparent 30% 70%,#000 70%)}
+.cross{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;will-change:transform;filter:drop-shadow(0 0 2px #000)}
+.cross:before,.cross:after{content:"";position:absolute;background:var(--c,#fff);opacity:.95}
+.cross:before{left:16px;top:0;width:2px;height:34px;-webkit-mask:linear-gradient(#000 0 30%,transparent 30% 70%,#000 70%);mask:linear-gradient(#000 0 30%,transparent 30% 70%,#000 70%)}
+.cross:after{top:16px;left:0;height:2px;width:34px;-webkit-mask:linear-gradient(90deg,#000 0 30%,transparent 30% 70%,#000 70%);mask:linear-gradient(90deg,#000 0 30%,transparent 30% 70%,#000 70%)}
 #stats{position:absolute;left:14px;top:calc(12px + env(safe-area-inset-top,0px));font-weight:700;text-shadow:0 2px 6px #000}
 #hp{font-size:30px;letter-spacing:3px;color:#ff4d5a}
 #hp .x{color:#ffffff44}
@@ -54,17 +54,16 @@ body.ctl{touch-action:none}
  <div id="stats"><div id="hp"></div><div id="sc"></div><div id="tm"></div></div>
  <canvas id="rad" width="160" height="160"></canvas>
  <button id="rc" class="sec">⟲ Recentre</button>
- <div id="cross"></div>
- <div id="hint"></div>
+  <div id="hint"></div>
 </div>
 <div id="flash"></div>
 
 <div id="menu" class="ov">
  <h1>🎯 Bronco Shooter</h1>
- <p>Targets rush at you from the front and everything stays on screen. Shoot them before they reach you &mdash; <b>5 hits and it&rsquo;s game over</b>. Aim with your phone&rsquo;s motion sensor, tap to fire. Tilt and turn your phone to move the gun.</p>
+ <p>Targets rush at you from the front and everything stays on screen. Shoot them before they reach you &mdash; <b>5 hits and it&rsquo;s game over</b>. Aim with your phone&rsquo;s motion sensor, tap to fire. Tilt and turn your phone to move the gun. Friends can join with their own phones: each gets a colour, and you share the 5 hearts.</p>
  <div class="row"><button id="go">▶ Start game</button></div>
  <div class="row"><button id="ctb" class="sec">📱 Phone controller</button><button id="lmo" class="sec">📲 Use this device&rsquo;s motion</button></div>
- <div id="ctp">Needs internet. Type a room name and tap Open, then open the link below on your phone (or open this page there and add <b>?room=name</b>). With a phone connected you can also start and restart by pressing FIRE.<br><br>
+ <div id="ctp">Needs internet. Type a room name and tap Open, then open the link below on your phone (or open this page there and add <b>?room=name</b>). Up to 6 phones can join the same room, each with its own colour. With phones connected you can start and restart by pressing FIRE.<br><br>
   <input id="ctn" placeholder="room name" autocapitalize="off" autocomplete="off"> <button id="cto">Open</button>
   <p id="ctt" style="margin:8px 0 2px"></p><p id="ctu"></p></div>
  <p id="lms" style="font-size:13px"></p>
@@ -100,7 +99,7 @@ function aimRaw(al,be,ga,mode){
 // =====================================================================  PHONE CONTROLLER PAGE
 async function ctlMain(){
  document.title='Bronco Shooter controller';document.body.className='ctl';
- document.body.innerHTML=`<div id="cw"><h1>🎯 Shooter controller</h1><div id="cs">Type the room name shown on the game page.</div>
+ document.body.innerHTML=`<div id="cw"><h1 id="ct">🎯 Shooter controller</h1><div id="cs">Type the room name shown on the game page.</div>
  <div id="cj"><input id="cr" placeholder="room name" autocapitalize="off" autocomplete="off"><button id="cc">Connect &amp; enable motion</button></div>
  <div id="cg"><div id="ci"><span id="ch"></span><span id="cp">0</span></div><button id="cf">FIRE</button>
  <div id="cl"><span>Sensitivity</span><input type="range" id="sl" min="0.4" max="3" step="0.05"><b id="sv"></b></div>
@@ -118,9 +117,14 @@ async function ctlMain(){
  $('cm').onclick=()=>{mode=mode==='flat'?'up':'flat';store('bs-mode',mode);modeTxt();needCal=true;pN=NEUT[mode];say(mode==='flat'?'Gun mode: point the top edge of the phone at the screen, then tap Recentre.':'Reading mode: hold the phone as you read it. Recentre if the aim is off.')};
  $('cz').onclick=()=>{if(raw){cal=raw.h;pN=raw.p}};   // the way you hold it now = straight ahead, middle of the sky
  const hearts=n=>'♥'.repeat(Math.max(0,n))+'<span class="x">'+'♥'.repeat(Math.max(0,5-n))+'</span>';
+ function applyColor(c){const n=parseInt(c.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,lt=v=>Math.round(v+(255-v)*.35),L=.299*r+.587*g+.114*b,f=$('cf');
+  f.style.background='radial-gradient(circle at 50% 40%,rgb('+lt(r)+','+lt(g)+','+lt(b)+'),'+c+')';f.style.boxShadow='0 8px 30px '+c+'88,inset 0 -6px 0 #0004';f.style.color=L>150?'#101522':'#fff';
+  $('sl').style.accentColor=c;$('ct').style.color=c}   // the FIRE button has the colour of your gun and crosshair on the big screen
  function onData(d){let m;try{m=JSON.parse(d)}catch(e){return}
   if(m.t==='st'){$('ch').innerHTML=hearts(m.hp);$('cp').textContent=m.score;$('cf').textContent=m.s==='play'?'FIRE':m.s==='over'?'AGAIN':m.s==='paused'?'PAUSED':'START';
    if(m.s==='over')say('Game over — score '+m.score);else if(m.s==='play')say('Aim with the phone, tap to fire.');else say('Connected. Press the button to start.')}
+  else if(m.t==='me'){applyColor(m.c);$('ct').textContent='Player '+m.n}
+  else if(m.t==='full'){say('This room is full (6 players).')}
   else if(m.t==='dmg'){try{navigator.vibrate&&navigator.vibrate([120,40,120])}catch(e){}}}
  function connect(n){
   if(typeof Peer==='undefined'){say('This needs internet and the PeerJS library, which could not be loaded.');return}
@@ -176,12 +180,12 @@ async function hostMain(){
  {const n=500,p=new Float32Array(n*3);for(let i=0;i<n;i++){const a=rnd()*6.283,e=rnd()*1.4+.1,r=300;p[i*3]=Math.cos(a)*Math.cos(e)*r;p[i*3+1]=Math.sin(e)*r;p[i*3+2]=Math.sin(a)*Math.cos(e)*r}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));S.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,fog:false})))}
 
- // ---- gun in view ----
- const gun=new THREE.Group(),gm=new THREE.MeshStandardMaterial({color:0x2a2f3a,metalness:.6,roughness:.4});
- const barrel=new THREE.Mesh(new THREE.BoxGeometry(.07,.08,.7),gm);barrel.position.set(0,0,.35);
- const grip=new THREE.Mesh(new THREE.BoxGeometry(.07,.2,.09),gm);grip.position.set(0,-.12,.05);grip.rotation.x=-.25;
- const tip=new THREE.Mesh(new THREE.BoxGeometry(.02,.03,.05),new THREE.MeshBasicMaterial({color:0xff5050}));tip.position.set(0,.06,.62);
- gun.add(barrel,grip,tip);gun.scale.setScalar(1.6);S.add(gun);
+ // ---- one gun per player, in the player's colour ----
+ function mkGun(col){const g=new THREE.Group(),gm=new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.25,metalness:.5,roughness:.45});
+  const barrel=new THREE.Mesh(new THREE.BoxGeometry(.07,.08,.7),gm);barrel.position.set(0,0,.35);
+  const grip=new THREE.Mesh(new THREE.BoxGeometry(.07,.2,.09),gm);grip.position.set(0,-.12,.05);grip.rotation.x=-.25;
+  const tip=new THREE.Mesh(new THREE.BoxGeometry(.03,.04,.06),new THREE.MeshBasicMaterial({color:0xffffff}));tip.position.set(0,.06,.62);
+  g.add(barrel,grip,tip);g.scale.setScalar(1.6);S.add(g);return g}
 
  // ---- particles + tracer ----
  const NP=500,pPos=new Float32Array(NP*3),pCol=new Float32Array(NP*3),pBase=new Float32Array(NP*3),pVel=new Float32Array(NP*3),pLife=new Float32Array(NP);let pIdx=0;
@@ -195,9 +199,8 @@ async function hostMain(){
   pPos[i*3]+=pVel[i*3]*dt;pPos[i*3+1]+=pVel[i*3+1]*dt;pPos[i*3+2]+=pVel[i*3+2]*dt;pVel[i*3+1]-=9*dt;
   const f=Math.min(1,pLife[i]*2);pCol[i*3]=pBase[i*3]*f;pCol[i*3+1]=pBase[i*3+1]*f;pCol[i*3+2]=pBase[i*3+2]*f}
   pg.attributes.position.needsUpdate=true;pg.attributes.color.needsUpdate=true}
- const trGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);
- const tr=new THREE.Line(trGeo,new THREE.LineBasicMaterial({color:0xfff2a0,fog:false}));tr.frustumCulled=false;tr.visible=false;S.add(tr);let trT=0;
- function tracer(e){gun.updateMatrixWorld(true);const mz=gun.localToWorld(new THREE.Vector3(0,.06,.65));const a=trGeo.attributes.position;a.setXYZ(0,mz.x,mz.y,mz.z);a.setXYZ(1,e.x,e.y,e.z);a.needsUpdate=true;tr.visible=true;trT=.06}
+ function mkTracer(col){const geo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);const l=new THREE.Line(geo,new THREE.LineBasicMaterial({color:col,fog:false}));l.frustumCulled=false;l.visible=false;S.add(l);return l}
+ function tracer(p,e){p.gun.updateMatrixWorld(true);const mz=p.gun.localToWorld(new THREE.Vector3(0,.06,.65)),a=p.tr.geometry.attributes.position;a.setXYZ(0,mz.x,mz.y,mz.z);a.setXYZ(1,e.x,e.y,e.z);a.needsUpdate=true;p.tr.visible=true;p.trT=.06}
 
  // ---- sound (tiny synthesized beeps) ----
  let AC=null;const audio=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}};
@@ -215,60 +218,75 @@ async function hostMain(){
   g.add(body);g.mat=mat;return g}
  const hex=c=>'#'+c.toString(16).padStart(6,'0');
 
- // ---- state ----
- const G={state:'menu',hp:5,score:0,kills:0,shots:0,hits:0,t:0,spawnT:1,lastShot:0,overAt:0,mouse:false,lock:false};
- const A={h:0,p:0},C={h:0,p:0};          // target / current aim (heading deg clockwise from north, pitch deg up)
- let targets=[],shake=0,recoil=0,phoneAt=0,localAt=0,local=false,rawL=null,calL=0,pNL=NEUT.up,needCalL=false,conn=null,peer=null;
- const phoneOn=()=>!!(conn&&conn.open),motionLive=()=>performance.now()-phoneAt<1500||(local&&performance.now()-localAt<1500);
- const aimDir=()=>{const h=C.h*D2R,p=C.p*D2R;return new THREE.Vector3(Math.sin(h)*Math.cos(p),Math.sin(p),-Math.cos(h)*Math.cos(p))};
- const sendPhone=o=>{try{if(conn&&conn.open)conn.send(JSON.stringify(o))}catch(e){}};
- const sendState=()=>sendPhone({t:'st',hp:G.hp,score:G.score,s:G.state});
+ // ---- players: the local player (mouse / this device's motion) plus one per connected phone, each with its own colour ----
+ const PAL=[0x4cc3ff,0x60e08a,0xff9a3c,0xff6ad5,0x7b8cff,0xc8ff5a];   // phone colours (the FIRE button on that phone gets the same colour)
+ const G={state:'menu',hp:5,score:0,t:0,spawnT:1,overAt:0};   // the 5 hearts and the target pool are shared by everybody
+ let players=[],targets=[],shake=0,localAt=0,local=false,rawL=null,calL=0,pNL=NEUT.up,needCalL=false,peer=null,localP=null;
+ const now0=()=>performance.now();
+ function newPlayer(kind,col,slot,conn){const p={kind,col,slot,conn,name:kind==='local'?'You':'P'+(slot+1),A:{h:0,p:0},C:{h:0,p:0},phoneAt:0,lastShot:0,recoil:0,trT:0,score:0,kills:0,shots:0,hits:0};
+  p.gun=mkGun(col);p.tr=mkTracer(col);const x=document.createElement('div');x.className='cross';x.style.setProperty('--c',hex(col));$('hud').appendChild(x);p.cross=x;players.push(p);hudScore();return p}
+ function dropPlayer(p){S.remove(p.gun);S.remove(p.tr);p.cross.remove();const i=players.indexOf(p);if(i>=0)players.splice(i,1);hudScore()}
+ const phones=()=>players.filter(p=>p.kind==='phone');
+ const live=p=>p.kind==='phone'?now0()-p.phoneAt<1500:(local&&now0()-localAt<1500);
+ const aimDir=p=>{const h=p.C.h*D2R,e=p.C.p*D2R;return new THREE.Vector3(Math.sin(h)*Math.cos(e),Math.sin(e),-Math.cos(h)*Math.cos(e))};
+ const sendTo=(p,o)=>{try{if(p.conn&&p.conn.open)p.conn.send(JSON.stringify(o))}catch(e){}};
+ const sendState=()=>phones().forEach(p=>sendTo(p,{t:'st',hp:G.hp,score:p.score,team:G.score,s:G.state}));
+ const broadcast=o=>phones().forEach(p=>sendTo(p,o));
  const show=(id,v)=>$(id).style.display=v?'flex':'none';
  const best=()=>+store('bs-best')||0;$('best').textContent=best()?'Best score: '+best():'';
  function hudHP(){$('hp').innerHTML='♥'.repeat(G.hp)+'<span class="x">'+'♥'.repeat(5-G.hp)+'</span>'}
- function hudScore(){$('sc').textContent='Score '+G.score;$('tm').textContent=Math.floor(G.t)+' s'}
+ function hudScore(){const multi=players.length>1;
+  $('sc').innerHTML=(multi?'Team ':'Score ')+G.score+(multi?players.map(p=>'<br><small style="color:'+hex(p.col)+'">● '+p.name+' '+p.score+'</small>').join(''):'');$('tm').textContent=Math.floor(G.t)+' s'}
 
- function startGame(){targets.forEach(t=>S.remove(t.m));targets=[];Object.assign(G,{state:'play',hp:5,score:0,kills:0,shots:0,hits:0,t:0,spawnT:1,lastShot:performance.now()});
+ function startGame(){targets.forEach(t=>S.remove(t.m));targets=[];
+  const hasPhone=phones().length>0;
+  if(hasPhone&&localP){dropPlayer(localP);localP=null}          // with phones connected, the screen is just the display
+  if(!hasPhone&&!localP)localP=newPlayer('local',0xffffff,0,null);
+  Object.assign(G,{state:'play',hp:5,score:0,t:0,spawnT:1});
+  players.forEach(p=>Object.assign(p,{score:0,kills:0,shots:0,hits:0,lastShot:now0()}));
   if(local)needCalL=true;   // start facing forward
-  show('menu',0);show('over',0);show('pause',0);$('hud').style.display='block';$('rc').style.display=local?'block':'none';
-  $('hint').textContent=phoneOn()||local?'Aim with the phone — tap to fire':'Mouse: move to aim, click to fire';hudHP();hudScore();sendState()}
+  show('menu',0);show('over',0);show('pause',0);$('hud').style.display='block';$('rc').style.display=localP&&local?'block':'none';
+  $('hint').textContent=hasPhone?'Aim with your phone — tap FIRE':local?'Aim with the phone — tap to fire':'Mouse: move to aim, click to fire';hudHP();hudScore();sendState()}
  function pause(){if(G.state!=='play')return;G.state='paused';show('pause',1);sendState()}
  function resume(){if(G.state!=='paused')return;G.state='play';show('pause',0);sendState()}
- function gameOver(){G.state='over';G.overAt=performance.now();const b=Math.max(best(),G.score);store('bs-best',b);
-  $('ov1').textContent='Score '+G.score+(G.score>=b&&G.score>0?'  — new best!':'');
-  $('ov2').textContent=G.kills+' targets down · '+Math.floor(G.t)+' s · accuracy '+(G.shots?Math.round(100*G.hits/G.shots):0)+'%';
-  if(document.pointerLockElement)document.exitPointerLock();show('over',1);$('best').textContent='Best score: '+b;sendState()}
+ function gameOver(){G.state='over';G.overAt=now0();const b=Math.max(best(),G.score),acc=p=>p.shots?Math.round(100*p.hits/p.shots):0;store('bs-best',b);
+  $('ov1').textContent=(players.length>1?'Team score ':'Score ')+G.score+(G.score>=b&&G.score>0?'  — new best!':'');
+  $('ov2').innerHTML=players.length>1?players.slice().sort((a,c)=>c.score-a.score).map(p=>'<span style="color:'+hex(p.col)+'">● '+p.name+': '+p.score+' · '+p.kills+' down · '+acc(p)+'%</span>').join('<br>')+'<br>'+Math.floor(G.t)+' s'
+   :(players[0]?players[0].kills:0)+' targets down · '+Math.floor(G.t)+' s · accuracy '+(players[0]?acc(players[0]):0)+'%';
+  show('over',1);$('best').textContent='Best score: '+b;sendState()}
 
  function spawn(){const t=G.t,w=Math.random();let type='drone';
   if(t>=40)type=w<.5?'drone':w<.8?'runner':'tank';else if(t>=15)type=w<.7?'drone':'runner';
   const T=TYPES[type];const az=(Math.random()*2-1)*VIEW.yaw*.92*D2R;   // always inside the visible area
   const r=78,e=Math.min(T.e[0]+Math.random()*(T.e[1]-T.e[0]),VIEW.pMax-6)*D2R,m=mkTarget(type);m.position.set(Math.sin(az)*Math.cos(e)*r,Math.max(T.r*.7+.1,EYE.y+Math.sin(e)*r),-Math.cos(az)*Math.cos(e)*r);S.add(m);
   targets.push({m,type,T,hp:T.hp,ph:Math.random()*6.283,t:0,flash:0})}
- function killTarget(t,dmg){S.remove(t.m);targets.splice(targets.indexOf(t),1);burst(t.m.position,t.T.col,dmg?10:36);
-  if(!dmg){G.score+=t.T.pts;G.kills++;SFX.kill();hudScore();sendState()}}
- function hurt(){G.hp--;shake=1;SFX.dmg();hudHP();const f=$('flash');f.classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>f.classList.remove('on')));sendPhone({t:'dmg'});
+ function killTarget(t,dmg,p){S.remove(t.m);targets.splice(targets.indexOf(t),1);burst(t.m.position,t.T.col,dmg?10:36);
+  if(!dmg&&p){G.score+=t.T.pts;p.score+=t.T.pts;p.kills++;SFX.kill();hudScore();sendState()}}
+ function hurt(){G.hp--;shake=1;SFX.dmg();hudHP();const f=$('flash');f.classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>f.classList.remove('on')));broadcast({t:'dmg'});
   if(G.hp<=0)gameOver();else sendState()}
 
- function fire(){
-  if(G.state==='menu'){if(phoneOn())startGame();return}
-  if(G.state==='over'){if(performance.now()-G.overAt>1200)startGame();return}
-  if(G.state==='paused'){if(phoneOn())resume();return}
+ function fire(p){
+  if(!p)return;
+  if(G.state==='menu'){if(p.kind==='phone')startGame();return}
+  if(G.state==='over'){if(now0()-G.overAt>1200)startGame();return}
+  if(G.state==='paused'){if(p.kind==='phone')resume();return}
   if(G.state!=='play')return;
-  const now=performance.now();if(now-G.lastShot<170)return;G.lastShot=now;G.shots++;SFX.shoot();recoil=1;
-  const d=aimDir(),o=EYE;let b=null,bt=1e9;
+  const t0=now0();if(t0-p.lastShot<170)return;p.lastShot=t0;p.shots++;SFX.shoot();p.recoil=1;
+  const d=aimDir(p),o=EYE;let b=null,bt=1e9;
   for(const t of targets){const L=t.m.position.clone().sub(o),tt=L.dot(d);if(tt<0)continue;const R2=t.T.r*1.3+.2;if(L.lengthSq()-tt*tt<=R2*R2&&tt<bt){bt=tt;b=t}}
-  tracer(o.clone().addScaledVector(d,b?bt:120));
-  if(b){G.hits++;b.hp--;b.flash=.12;if(b.hp<=0)killTarget(b,0);else{SFX.hit();burst(b.m.position,b.T.col,10)}}}
+  tracer(p,o.clone().addScaledVector(d,b?bt:120));
+  if(b){p.hits++;b.hp--;b.flash=.12;if(b.hp<=0)killTarget(b,0,p);else{SFX.hit();burst(b.m.position,b.T.col,10)}}}
 
- // ---- input: mouse ----
- function aimFromScreen(x,y){cam.updateMatrixWorld();const v=new THREE.Vector3(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(cam).sub(cam.position).normalize();
-  A.h=clamp(Math.atan2(v.x,-v.z)/D2R,-VIEW.yaw,VIEW.yaw);A.p=clamp(Math.asin(clamp(v.y,-1,1))/D2R,VIEW.pMin,VIEW.pMax);C.h=A.h;C.p=A.p}
- cv.addEventListener('pointermove',e=>{if(G.state==='play'&&!motionLive())aimFromScreen(e.clientX,e.clientY)});   // mouse / finger: the gun goes where the pointer is
- cv.addEventListener('pointerdown',e=>{audio();if(G.state==='play'){if(!motionLive())aimFromScreen(e.clientX,e.clientY);fire()}});
- addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();fire()}else if(e.code==='KeyP'||e.code==='Escape'){G.state==='play'?pause():resume()}else if(e.code==='KeyR')recenterLocal()});
+ // ---- input: mouse / finger (local player) ----
+ function aimFromScreen(p,x,y){cam.updateMatrixWorld();const v=new THREE.Vector3(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(cam).sub(cam.position).normalize();
+  p.A.h=clamp(Math.atan2(v.x,-v.z)/D2R,-VIEW.yaw,VIEW.yaw);p.A.p=clamp(Math.asin(clamp(v.y,-1,1))/D2R,VIEW.pMin,VIEW.pMax);p.C.h=p.A.h;p.C.p=p.A.p}
+ cv.addEventListener('pointermove',e=>{if(G.state==='play'&&localP&&!live(localP))aimFromScreen(localP,e.clientX,e.clientY)});   // the gun goes where the pointer is
+ cv.addEventListener('pointerdown',e=>{audio();if(G.state==='play'&&localP){if(!live(localP))aimFromScreen(localP,e.clientX,e.clientY);fire(localP)}});
+ addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();fire(localP)}else if(e.code==='KeyP'||e.code==='Escape'){G.state==='play'?pause():resume()}else if(e.code==='KeyR')recenterLocal()});
 
  // ---- input: this device's own motion (phone playing on its own screen) ----
- function onLocal(e){if(e.alpha==null||e.beta==null)return;rawL=aimRaw(e.alpha,e.beta,e.gamma||0,'up');localAt=performance.now();if(needCalL){calL=rawL.h;needCalL=false}A.h=clamp(GAIN*wrap(rawL.h-calL),-VIEW.yaw,VIEW.yaw);A.p=clamp(AIMMID+GAIN*(rawL.p-pNL),VIEW.pMin,VIEW.pMax)}
+ function onLocal(e){if(e.alpha==null||e.beta==null)return;rawL=aimRaw(e.alpha,e.beta,e.gamma||0,'up');localAt=now0();if(needCalL){calL=rawL.h;needCalL=false}
+  if(localP){localP.A.h=clamp(GAIN*wrap(rawL.h-calL),-VIEW.yaw,VIEW.yaw);localP.A.p=clamp(AIMMID+GAIN*(rawL.p-pNL),VIEW.pMin,VIEW.pMax)}}
  async function enableLocal(){audio();try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){$('lms').textContent='Motion access was refused.';return}}
   if(!local){addEventListener('deviceorientation',onLocal)}local=true;needCalL=true;$('lmo').textContent='✓ Motion on';$('lms').textContent='Hold the phone the way you read it: it then aims at the middle of the sky. Small wrist movements are enough; tap the screen to fire. “Recentre” makes the way you hold it now the middle.';
   setTimeout(()=>{if(!localAt)$('lms').textContent='No motion data. This device needs motion sensors and the page needs https://.'},2000)}catch(e){$('lms').textContent='Could not read motion (needs https://).'}}
@@ -277,25 +295,28 @@ async function hostMain(){
  $('rc').onclick=e=>{e.stopPropagation();recenterLocal()};
  $('rc').addEventListener('pointerdown',e=>e.stopPropagation());
 
- // ---- input: phone controller over PeerJS (same room technique as Bronco Drive) ----
+ // ---- input: phone controllers over PeerJS (same room technique as Bronco Drive); several phones can join, each gets a colour ----
  const ctlStat=t=>$('ctt').textContent=t;
- function onPhone(m){if(m.t==='a'){A.h=clamp(+m.h||0,-VIEW.yaw,VIEW.yaw);A.p=clamp(+m.p||0,VIEW.pMin,VIEW.pMax);phoneAt=performance.now()}else if(m.t==='f'){phoneAt=performance.now();fire()}}
- function ctlClose(){try{conn&&conn.close();peer&&peer.destroy()}catch(e){}peer=conn=null}
+ const phoneTxt=()=>{const n=phones().length;return n?'📱 '+n+' phone'+(n>1?'s':'')+' connected':'Waiting for phones. Enter the room name there.'};
+ function onPhone(p,m){if(m.t==='a'){p.A.h=clamp(+m.h||0,-VIEW.yaw,VIEW.yaw);p.A.p=clamp(+m.p||0,VIEW.pMin,VIEW.pMax);p.phoneAt=now0()}else if(m.t==='f'){p.phoneAt=now0();fire(p)}}
+ function ctlClose(){try{phones().forEach(p=>p.conn&&p.conn.close());peer&&peer.destroy()}catch(e){}phones().forEach(dropPlayer);peer=null}
  function ctlOpen(){audio();if(typeof Peer==='undefined'){ctlStat('This needs internet and the PeerJS library, which is not available here.');return}
   const n=cleanRoom($('ctn').value);if(!n){ctlStat('Type a room name first.');return}store('bs-room',n);
   ctlClose();peer=new Peer(PFX+n+'-ctl');ctlStat('Opening...');
   peer.on('error',e=>ctlStat(e.type==='unavailable-id'?'That room name is already in use. Pick another one.':'Connection problem: '+e.type));
   peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
-  peer.on('open',()=>{ctlStat('Waiting for the phone. Enter the room name “'+n+'” there.');$('ctu').textContent=location.href.split(/[?#]/)[0]+'?room='+n});
-  peer.on('connection',c=>{if(conn&&conn!==c)try{conn.close()}catch(e){}conn=c;
-   c.on('open',()=>{ctlStat('📱 Phone connected');sendState()});
-   c.on('data',d=>{try{onPhone(JSON.parse(d))}catch(e){}});
-   c.on('close',()=>{if(conn===c){conn=null;ctlStat('Phone disconnected');if(G.state==='play'&&!local){pause()}}})})}
- $('ctb').onclick=()=>{const p=$('ctp');p.style.display=p.style.display==='block'?'none':'block'};
+  peer.on('open',()=>{ctlStat('Room “'+n+'” is open. '+phoneTxt());$('ctu').textContent=location.href.split(/[?#]/)[0]+'?room='+n});
+  peer.on('connection',c=>{let p=null;
+   c.on('open',()=>{const used=phones().map(q=>q.slot);let slot=0;while(used.includes(slot))slot++;
+    if(slot>=PAL.length){try{c.send(JSON.stringify({t:'full'}))}catch(e){}setTimeout(()=>{try{c.close()}catch(e){}},400);return}
+    p=newPlayer('phone',PAL[slot],slot,c);ctlStat(phoneTxt());sendTo(p,{t:'me',c:hex(p.col),n:slot+1});sendState()});
+   c.on('data',d=>{if(p){try{onPhone(p,JSON.parse(d))}catch(e){}}});
+   c.on('close',()=>{if(!p)return;dropPlayer(p);p=null;ctlStat(phoneTxt());if(G.state==='play'&&!players.length)pause()})})}
+ $('ctb').onclick=()=>{const q=$('ctp');q.style.display=q.style.display==='block'?'none':'block'};
  $('ctn').value=store('bs-room')||'';$('cto').onclick=ctlOpen;
 
-async function begin(){audio();
-  if(!phoneOn()&&!local&&matchMedia('(pointer:coarse)').matches)await enableLocal();   // on a phone, Start turns the motion aiming on by itself
+ async function begin(){audio();
+  if(!phones().length&&!local&&matchMedia('(pointer:coarse)').matches)await enableLocal();   // on a phone, Start turns the motion aiming on by itself
   startGame()}
  $('go').onclick=begin;$('again').onclick=begin;
  $('rs').onclick=()=>{audio();resume()};
@@ -305,7 +326,7 @@ async function begin(){audio();
  function radar(){rc.clearRect(0,0,RS,RS);const c=RS/2,rr=c-6;rc.fillStyle='rgba(8,14,28,.6)';rc.beginPath();rc.arc(c,c,rr,0,6.283);rc.fill();
   rc.strokeStyle='rgba(120,160,220,.35)';rc.lineWidth=1;[.33,.66,1].forEach(k=>{rc.beginPath();rc.arc(c,c,rr*k,0,6.283);rc.stroke()});
   const hf=Math.atan(Math.tan(cam.fov/2*D2R)*cam.aspect);rc.fillStyle='rgba(120,200,255,.16)';rc.beginPath();rc.moveTo(c,c);rc.arc(c,c,rr,-Math.PI/2-hf,-Math.PI/2+hf);rc.closePath();rc.fill();
-  rc.strokeStyle='rgba(255,210,80,.45)';rc.lineWidth=1;{const q=C.h*D2R;rc.beginPath();rc.moveTo(c,c);rc.lineTo(c+Math.sin(q)*rr,c-Math.cos(q)*rr);rc.stroke()}   // where the gun points
+  rc.lineWidth=1.5;players.forEach(p=>{const q=p.C.h*D2R;rc.strokeStyle=hex(p.col);rc.beginPath();rc.moveTo(c,c);rc.lineTo(c+Math.sin(q)*rr,c-Math.cos(q)*rr);rc.stroke()});   // where each gun points
   for(const t of targets){const x=t.m.position.x,z=t.m.position.z,d=Math.hypot(x,z),az=Math.atan2(x,-z),k=Math.min(1,d/80)*rr,px=c+Math.sin(az)*k,py=c-Math.cos(az)*k;
    rc.fillStyle=hex(t.T.col);rc.beginPath();rc.arc(px,py,t.type==='tank'?5:3.5,0,6.283);rc.fill();
    if(d<22){rc.strokeStyle='#fff';rc.lineWidth=1.5;rc.beginPath();rc.arc(px,py,7,0,6.283);rc.stroke()}}
@@ -314,12 +335,10 @@ async function begin(){audio();
  // ---- main loop ----
  let last=performance.now();
  function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(G.state==='menu'||G.state==='over'){C.h=Math.sin(now/2500)*25;A.h=C.h}
-  else if(motionLive()){const k=1-Math.exp(-dt*30);C.h=wrap(C.h+wrap(A.h-C.h)*k);C.p+=(A.p-C.p)*k}
   if(G.state==='play'){
    G.t+=dt;G.spawnT-=dt;
-   const alive=targets.length,maxAlive=Math.min(16,4+Math.floor(G.t/12));
-   if(G.spawnT<=0&&alive<maxAlive){spawn();G.spawnT=Math.max(.5,2.4-G.t*.025)*(.7+Math.random()*.6)}
+   const np=Math.max(1,players.length),alive=targets.length,maxAlive=Math.min(16+4*(np-1),4+Math.floor(G.t/12)+3*(np-1));   // more players, more targets
+   if(G.spawnT<=0&&alive<maxAlive){spawn();G.spawnT=Math.max(.5,2.4-G.t*.025)/(1+.6*(np-1))*(.7+Math.random()*.6)}
    const mult=1+Math.min(1,G.t/120)*.8;
    for(let i=targets.length-1;i>=0;i--){const t=targets[i],m=t.m;t.t+=dt;
     const dx=-m.position.x,dy=EYE.y-m.position.y,dz=-m.position.z,dist=Math.hypot(dx,dy,dz),st=t.T.sp*mult*dt;
@@ -331,11 +350,17 @@ async function begin(){audio();
     if(t.flash>0){t.flash-=dt;m.mat.emissiveIntensity=2}else m.mat.emissiveIntensity=.5}
    if(Math.floor(G.t)!==Math.floor(G.t-dt))hudScore()}
   updParticles(dt);
-  if(trT>0){trT-=dt;if(trT<=0)tr.visible=false}
-  recoil=Math.max(0,recoil-dt*8);shake=Math.max(0,shake-dt*2.5);
+  shake=Math.max(0,shake-dt*2.5);
   cam.rotation.y=(Math.random()-.5)*shake*.05;cam.rotation.x=CAMP*D2R+(Math.random()-.5)*shake*.03;cam.rotation.z=(Math.random()-.5)*shake*.06;cam.updateMatrixWorld();
-  const ad=aimDir(),tgt=EYE.clone().addScaledVector(ad,50),gp=cam.localToWorld(new THREE.Vector3(0,-.55,-1.2));gp.addScaledVector(ad,-recoil*.07);gun.position.copy(gp);gun.lookAt(tgt);
-  const sp=tgt.project(cam);$('cross').style.transform='translate('+((sp.x*.5+.5)*innerWidth)+'px,'+((-sp.y*.5+.5)*innerHeight)+'px)';cv.style.cursor=G.state==='play'?'none':'default';
+  const n=players.length,k=1-Math.exp(-dt*30);
+  players.forEach((p,i)=>{
+   if(live(p)){p.C.h=wrap(p.C.h+wrap(p.A.h-p.C.h)*k);p.C.p+=(p.A.p-p.C.p)*k}
+   else if(p.kind==='local'&&(G.state==='menu'||G.state==='over')){p.C.h=Math.sin(now/2500)*25;p.A.h=p.C.h}
+   p.recoil=Math.max(0,p.recoil-dt*8);if(p.trT>0){p.trT-=dt;if(p.trT<=0)p.tr.visible=false}
+   const ad=aimDir(p),tgt=EYE.clone().addScaledVector(ad,50),gp=cam.localToWorld(new THREE.Vector3((i-(n-1)/2)*.5,-.55,-1.2));   // guns stand side by side at the bottom
+   gp.addScaledVector(ad,-p.recoil*.07);p.gun.position.copy(gp);p.gun.lookAt(tgt);
+   const sp=tgt.project(cam);p.cross.style.transform='translate('+((sp.x*.5+.5)*innerWidth)+'px,'+((-sp.y*.5+.5)*innerHeight)+'px)'});
+  cv.style.cursor=G.state==='play'&&localP?'none':'default';
   R.render(S,cam);if(G.state!=='menu')radar()}
  requestAnimationFrame(frame);
 }
