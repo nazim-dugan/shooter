@@ -216,7 +216,7 @@ async function hostMain(){
  const SFX={shoot:()=>tone(900,120,.12,'square',.06),hit:()=>tone(300,520,.08,'triangle',.12),kill:()=>tone(400,1100,.16,'triangle',.14),dmg:()=>tone(140,45,.4,'sawtooth',.2),heal:()=>{tone(500,900,.12,'sine',.18);setTimeout(()=>tone(700,1200,.16,'sine',.18),110)}};
 
  // ---- targets ----
- const TYPES={drone:{r:1.1,hp:1,sp:7,pts:100,col:0xff4d4d,e:[5,36]},runner:{r:.75,hp:1,sp:13,pts:150,col:0xffd23f,e:[-1,7]},tank:{r:2.1,hp:3,sp:4,pts:300,col:0xb26bff,e:[0,14]},heart:{r:1.5,hp:1,sp:6,pts:0,col:0xff3b7a,e:[6,30]}};
+ const TYPES={drone:{r:1.1,hp:1,sp:7,pts:100,col:0xff4d4d,e:[5,36]},runner:{r:.75,hp:1,sp:13,pts:150,col:0xffd23f,e:[-1,7]},tank:{r:2.1,hp:3,sp:4,pts:300,col:0xb26bff,e:[0,14]},heart:{r:1.5,hp:1,sp:15,pts:0,col:0xff3b7a,e:[6,30]}};
  const GEO={ico:new THREE.IcosahedronGeometry(1,0),ring:new THREE.TorusGeometry(1.5,.08,6,20),oct:new THREE.OctahedronGeometry(1,0),box:new THREE.BoxGeometry(1,1,1)};
  {const sh=new THREE.Shape();for(let i=0;i<=64;i++){const a=i/64*6.2832,x=16*Math.pow(Math.sin(a),3)/17,y=(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/17;if(i)sh.lineTo(x,y);else sh.moveTo(x,y)}
   GEO.heart=new THREE.ExtrudeGeometry(sh,{depth:.35,bevelEnabled:true,bevelThickness:.08,bevelSize:.06,bevelSegments:2});GEO.heart.center()}
@@ -354,7 +354,7 @@ async function hostMain(){
  function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;
   if(G.state==='play'){
    G.t+=dt;G.spawnT-=dt;
-   const np=Math.max(1,players.length),alive=targets.length,maxAlive=Math.min(16+4*(np-1),4+Math.floor(G.t/24)+3*(np-1));   // more players, more targets
+   const np=Math.max(1,players.length),alive=targets.filter(t=>t.type!=='heart').length,maxAlive=Math.min(6,4+Math.floor(G.t/24)+3*(np-1));   // never more than 6 opponents at once (hearts don't count)
    if(G.spawnT<=0&&alive<maxAlive){spawn();G.spawnT=Math.max(.5,2.4-G.t*.0125)/(1+.6*(np-1))*(.7+Math.random()*.6)}
    G.heartT-=dt;if(G.heartT<=0){G.heartT=40+Math.random()*30;if(G.hp<5&&!targets.some(t=>t.type==='heart'))spawn('heart')}   // a heart is rare, and only comes when you are missing a life
    const mult=1+Math.min(1,G.t/240)*.8;
