@@ -77,8 +77,8 @@ body.ctl{touch-action:none}
 const Q=new URLSearchParams(location.search),ROOM=Q.get('room'),PFX='bronco-shoot-';
 const PEER_URL='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',THREE_URL='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 const YAW=60;   // aim range: +-60 degrees = 120 degrees in front of you
-const AIMMID=28,GAIN=1.5;   // the neutral hold aims AIMMID degrees above the horizon (middle of the sky); GAIN = screen degrees per degree of wrist movement, so you can sit still
-const NEUT={up:-35,flat:55};   // phone pitch in the neutral hold = reading position: 'up' = back of the phone ~35 deg below the horizon, 'flat' = top edge ~55 deg up
+const AIMMID=28,GAIN=1.5,GAINF=1.2;   // the neutral hold aims AIMMID degrees above the horizon (middle of the sky); GAIN = screen degrees per degree of wrist movement, so you can sit still
+const NEUT={up:-35,flat:0};   // phone pitch in the neutral hold: 'up' = reading position (back of the phone ~35 deg below the horizon); 'flat' = gun mode, top edge pointing level straight ahead (Recentre refines it)
 const D2R=Math.PI/180,wrap=a=>((a+540)%360)-180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cleanRoom=s=>String(s||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
 const loadJS=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error(u));document.head.appendChild(s)});
@@ -105,12 +105,12 @@ async function ctlMain(){
  const $=id=>document.getElementById(id),say=t=>$('cs').textContent=t;
  $('cr').value=cleanRoom(ROOM)||store('bs-room')||'';
  let peer=null,conn=null,raw=null,cal=0,needCal=false,mode=store('bs-mode')==='flat'?'flat':'up',lastEv=0,motionOn=false,timer=0,wl=null;let pN=NEUT[mode];
- const modeTxt=()=>$('cm').textContent=mode==='flat'?'Hold: top edge forward':'Hold: reading position';modeTxt();
+ const modeTxt=()=>$('cm').textContent=mode==='flat'?'Mode: point like a gun':'Mode: reading position';modeTxt();
  const send=o=>{try{if(conn&&conn.open)conn.send(JSON.stringify(o))}catch(e){}};
  function onOri(e){if(e.alpha==null||e.beta==null)return;raw=aimRaw(e.alpha,e.beta,e.gamma||0,mode);lastEv=performance.now();if(needCal){cal=raw.h;needCal=false}}
  function startMotion(){if(motionOn)return;motionOn=true;addEventListener('deviceorientation',onOri);
   setTimeout(()=>{if(!lastEv)say('No motion data. The page must be opened with https:// on a phone with motion sensors.')},2000)}
- $('cm').onclick=()=>{mode=mode==='flat'?'up':'flat';store('bs-mode',mode);modeTxt();needCal=true;pN=NEUT[mode]};
+ $('cm').onclick=()=>{mode=mode==='flat'?'up':'flat';store('bs-mode',mode);modeTxt();needCal=true;pN=NEUT[mode];say(mode==='flat'?'Gun mode: point the top edge of the phone at the screen, then tap Recentre.':'Reading mode: hold the phone as you read it. Recentre if the aim is off.')};
  $('cz').onclick=()=>{if(raw){cal=raw.h;pN=raw.p}};   // the way you hold it now = straight ahead, middle of the sky
  const hearts=n=>'♥'.repeat(Math.max(0,n))+'<span class="x">'+'♥'.repeat(Math.max(0,5-n))+'</span>';
  function onData(d){let m;try{m=JSON.parse(d)}catch(e){return}
@@ -124,7 +124,7 @@ async function ctlMain(){
   peer.on('error',e=>say(e.type==='peer-unavailable'?'Room not found. Open the room on the game page first.':'Connection problem: '+e.type));
   peer.on('open',()=>{conn=peer.connect(PFX+n+'-ctl');
    conn.on('open',()=>{$('cj').style.display='none';$('cg').style.display='flex';say('Connected. Press the button to start.');needCal=true;
-    clearInterval(timer);timer=setInterval(()=>{if(raw)send({t:'a',h:+(GAIN*wrap(raw.h-cal)).toFixed(1),p:+(AIMMID+GAIN*(raw.p-pN)).toFixed(1)})},33);
+    clearInterval(timer);timer=setInterval(()=>{if(raw){const g=mode==='flat'?GAINF:GAIN;send({t:'a',h:+(g*wrap(raw.h-cal)).toFixed(1),p:+(AIMMID+g*(raw.p-pN)).toFixed(1)})}},33);
     try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>wl=l).catch(()=>{})}catch(e){}});
    conn.on('data',onData);
    conn.on('close',()=>{clearInterval(timer);$('cg').style.display='none';$('cj').style.display='flex';say('Disconnected. Tap Connect to rejoin.')})})}
