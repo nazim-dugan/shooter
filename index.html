@@ -77,7 +77,7 @@ body.ctl{touch-action:none}
 const Q=new URLSearchParams(location.search),ROOM=Q.get('room'),PFX='bronco-shoot-';
 const PEER_URL='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',THREE_URL='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 const YAW=60;   // aim range: +-60 degrees = 120 degrees in front of you
-const MIDP=18;   // a phone held vertical aims this many degrees above the horizon = the middle of the sky, where most targets are
+const MIDP=40;   // a phone held vertical aims this many degrees above the horizon = the middle of the sky, where most targets are
 const D2R=Math.PI/180,wrap=a=>((a+540)%360)-180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cleanRoom=s=>String(s||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
 const loadJS=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error(u));document.head.appendChild(s)});
